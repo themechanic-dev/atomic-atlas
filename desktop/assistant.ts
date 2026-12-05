@@ -107,6 +107,8 @@ export interface AssistantStatus {
 let installing = false;
 let lastError: string | null = null;
 let server: ChildProcess | null = null;
+/** The engine's process from its start until it exits, also while the model is still loading. */
+let engine: ChildProcess | null = null;
 let serverPort = 0;
 let device: 'gpu' | 'cpu' | null = null;
 let starting: Promise<boolean> | null = null;
@@ -232,11 +234,15 @@ async function launch(kind: EngineKind): Promise<boolean> {
   const args = ['-m', model.path, '--host', '127.0.0.1', '--port', String(port), '-c', '8192', '--jinja', '--reasoning', 'off', '-sm', 'none', '-ngl', offload ? '99' : '0', '--no-webui'];
   const command = engineCommand(exe, args, process.platform, setprivAvailable());
   const child = spawn(command.command, command.args, { cwd: join(exe, '..'), stdio: 'ignore', windowsHide: true });
+  engine = child;
   rememberEngine(enginePidFile(), child.pid);
   let exited = false;
   child.on('exit', () => {
     exited = true;
-    forgetEngine(enginePidFile());
+    if (engine === child) {
+      engine = null;
+      forgetEngine(enginePidFile());
+    }
     if (server === child) {
       server = null;
       serverPort = 0;
@@ -298,11 +304,23 @@ export function startAssistant(): Promise<boolean> {
   return starting;
 }
 
-// The server never outlives the app.
-process.on('exit', () => server?.kill());
+/**
+ * Stops the engine at once, also one still loading its model, and drops its note. Measured
+ * 05/12/2026 (Windows VM): after a normal quit the note stayed, as the app ended before the
+ * engine's exit was seen, so the next start had to check a stale process id. An engine still
+ * loading was stopped there by the system, not by the app: now the app stops it itself.
+ */
+function stopEngine(): void {
+  engine?.kill();
+  engine = null;
+  forgetEngine(enginePidFile());
+}
+
+// The engine never outlives the app.
+process.on('exit', stopEngine);
 
 export async function stopAssistant(): Promise<void> {
-  server?.kill();
+  stopEngine();
   server = null;
   serverPort = 0;
   device = null;
