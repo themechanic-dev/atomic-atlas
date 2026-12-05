@@ -8,6 +8,7 @@
 import * as maplibregl from 'maplibre-gl';
 import { clearFinePopulation, downloadFinePopulation, finePopulationSupported } from '../data/population100';
 import { offlineAreas, saveAreas, type OfflineArea } from './areas';
+import { glyphUrls, inlineTileTemplates, OPENFREEMAP_STYLES, tileIndexUrls, type StyleParts } from './offlineStyles';
 import { completeVectorTile, countTiles, MAX_ZOOM, tilesFor, type Bounds } from './tiles';
 
 export { countTiles, MAX_ZOOM, offlineAreas, type OfflineArea };
@@ -86,20 +87,8 @@ export function offlineStyleUrl(url: string): string {
 }
 
 
-/** Font ranges the map's labels use: Latin, Greek and common symbols. */
-const GLYPH_RANGES = ['0-255', '256-511', '768-1023', '1024-1279', '7936-8191', '8192-8447', '8448-8703'];
-
-/**
- * Downloads everything the detailed map needs for an area: the style, the tile index, the
- * icons, the fonts and the tiles. `onProgress` gets the share done.
- */
-export async function downloadArea(styleUrl: string, bounds: Bounds, onAllProgress: (share: number) => void): Promise<OfflineArea> {
-  // With the 100 m population, the map takes the first half of the progress and the population the second.
-  const withPopulation = finePopulationSupported();
-  const onProgress = withPopulation ? (share: number): void => onAllProgress(share / 2) : onAllProgress;
-  // Counted before anything is fetched or listed: a large area has hundreds of millions of tiles.
-  if (countTiles(bounds) > MAX_TILES) throw new Error('too large');
-  const cache = await caches.open(CACHE);
+/** Keeps what it fetches in the offline cache; counts the bytes kept. */
+function keeper(cache: Cache): { store: (url: string) => Promise<Response | null>; bytes: () => number } {
   let bytes = 0;
   const store = async (url: string): Promise<Response | null> => {
     const response = await fetch(url);
@@ -113,28 +102,42 @@ export async function downloadArea(styleUrl: string, bounds: Bounds, onAllProgre
     await cache.put(url, new Response(body, { headers }));
     return new Response(body, { headers });
   };
-  const styleResponse = await store(styleUrl);
-  if (!styleResponse) throw new Error('style');
-  const style = (await styleResponse.json()) as { sources: Record<string, { url?: string; tiles?: string[] }>; glyphs?: string; sprite?: string; layers: Array<{ layout?: { 'text-font'?: unknown } }> };
-  // Fonts named in the style.
-  const fonts = new Set<string>();
-  for (const layer of style.layers) {
-    const f = layer.layout?.['text-font'];
-    if (Array.isArray(f) && f.every((x) => typeof x === 'string')) fonts.add((f as string[]).join(','));
+  return { store, bytes: () => bytes };
+}
+
+/** Keeps the style of each theme and the fonts they name; gives the styles. Throws when a style cannot be fetched. */
+async function storeStyles(urls: string[], store: (url: string) => Promise<Response | null>, has: (url: string) => Promise<boolean>): Promise<StyleParts[]> {
+  const styles: StyleParts[] = [];
+  for (const url of urls) {
+    const response = await store(url);
+    if (!response) throw new Error('style');
+    styles.push((await response.json()) as StyleParts);
   }
-  if (typeof style.glyphs === 'string') {
-    for (const font of fonts) for (const range of GLYPH_RANGES) await store(style.glyphs.replace('{fontstack}', encodeURIComponent(font)).replace('{range}', range));
-  }
-  // Tiles of every vector source.
-  // Each source only as deep as it goes (its maxzoom).
-  const templates: Array<{ template: string; maxzoom: number }> = [];
-  for (const source of Object.values(style.sources) as Array<{ url?: string; tiles?: string[]; maxzoom?: number }>) {
-    if (source.url) {
-      const index = await store(source.url);
-      const json = index ? ((await index.json()) as { tiles?: string[]; maxzoom?: number }) : null;
-      for (const template of json?.tiles ?? []) templates.push({ template, maxzoom: json?.maxzoom ?? MAX_ZOOM });
-    }
-    for (const template of source.tiles ?? []) templates.push({ template, maxzoom: source.maxzoom ?? MAX_ZOOM });
+  for (const url of glyphUrls(styles)) if (!(await has(url))) await store(url);
+  return styles;
+}
+
+/**
+ * Downloads everything the detailed map needs for an area, for both themes: the styles, the
+ * tile index, the fonts and the tiles (the same tiles serve both themes). `onProgress` gets
+ * the share done.
+ */
+export async function downloadArea(bounds: Bounds, onAllProgress: (share: number) => void): Promise<OfflineArea> {
+  // With the 100 m population, the map takes the first half of the progress and the population the second.
+  const withPopulation = finePopulationSupported();
+  const onProgress = withPopulation ? (share: number): void => onAllProgress(share / 2) : onAllProgress;
+  // Counted before anything is fetched or listed: a large area has hundreds of millions of tiles.
+  if (countTiles(bounds) > MAX_TILES) throw new Error('too large');
+  const cache = await caches.open(CACHE);
+  const { store, bytes } = keeper(cache);
+  const has = async (url: string): Promise<boolean> => (await cache.match(url)) !== undefined;
+  const styles = await storeStyles(Object.values(OPENFREEMAP_STYLES), store, has);
+  // Tiles of every source, each source only as deep as it goes (its maxzoom).
+  const templates = inlineTileTemplates(styles, MAX_ZOOM);
+  for (const indexUrl of tileIndexUrls(styles)) {
+    const index = await store(indexUrl);
+    const json = index ? ((await index.json()) as { tiles?: string[]; maxzoom?: number }) : null;
+    for (const template of json?.tiles ?? []) templates.push({ template, maxzoom: json?.maxzoom ?? MAX_ZOOM });
   }
   const tiles = tilesFor(bounds);
   const jobs = templates.flatMap(({ template, maxzoom }) =>
@@ -168,7 +171,7 @@ export async function downloadArea(styleUrl: string, bounds: Bounds, onAllProgre
     if (!kept) missing++;
   }
   onProgress(1);
-  const area: OfflineArea = { id: `${Date.now()}`, bounds, tiles: tiles.length, bytes, date: new Date().toISOString().slice(0, 10) };
+  const area: OfflineArea = { id: `${Date.now()}`, bounds, tiles: tiles.length, bytes: bytes(), date: new Date().toISOString().slice(0, 10) };
   if (missing > 0) area.missing = missing;
   if (withPopulation) {
     // Without it the map area still works; casualties there use the 1 km grid.
@@ -181,6 +184,26 @@ export async function downloadArea(styleUrl: string, bounds: Bounds, onAllProgre
   onAllProgress(1);
   saveAreas([...offlineAreas(), area]);
   return area;
+}
+
+/**
+ * Areas stored before 1.8.5 kept the style of one theme only, so offline the other theme was
+ * blank. With the network, this adds what is missing (a style and a few font ranges, a few
+ * hundred kB; the tiles are the same). Called when the map starts; quiet when offline, and
+ * tried again at the next start.
+ */
+export async function completeStoredAreas(): Promise<void> {
+  if (typeof caches === 'undefined' || offlineAreas().length === 0) return;
+  try {
+    const cache = await caches.open(CACHE);
+    const has = async (url: string): Promise<boolean> => (await cache.match(url)) !== undefined;
+    const missing: string[] = [];
+    for (const url of Object.values(OPENFREEMAP_STYLES)) if (!(await has(url))) missing.push(url);
+    if (missing.length === 0) return;
+    await storeStyles(missing, keeper(cache).store, has);
+  } catch {
+    // Offline, or the server busy: the next start tries again.
+  }
 }
 
 /** Removes all stored areas and their population grids (tiles are shared between areas, so they go together). */

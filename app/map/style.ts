@@ -7,11 +7,9 @@
 import type { StyleSpecification } from 'maplibre-gl';
 import type { Language, MapSourceId, Theme } from '../state/settings';
 import { offlineStyleUrl } from './offline';
+import { OPENFREEMAP_STYLES } from './offlineStyles';
 
-export const OPENFREEMAP_STYLES: Record<Theme, string> = {
-  dark: 'https://tiles.openfreemap.org/styles/dark',
-  light: 'https://tiles.openfreemap.org/styles/liberty',
-};
+export { OPENFREEMAP_STYLES };
 
 const SATELLITE_TILES = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg';
 export const TERRAIN_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';

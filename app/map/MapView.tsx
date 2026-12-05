@@ -29,10 +29,10 @@ import { ensureSites, sites } from '../state/infrastructure';
 import { damFlood, dams, ensureDams } from '../state/dams';
 import { water } from '../state/water';
 import { addWaterLayers, applyWater } from './waterLayers';
-import { registerOfflineProtocol } from './offline';
+import { completeStoredAreas, registerOfflineProtocol } from './offline';
 import { settings } from '../state/settings';
 import { accidentRun, accidentSite } from '../state/accident';
-import { blastActive, blastClock, blastFrame, blastPlaying, blastPrepared, blastPreparing, falloutUnfold, flashCount, timeline } from '../state/blastPlayback';
+import { blastActive, blastClock, blastFrame, blastPlaying, blastPrepared, blastPreparing, falloutUnfold, flashCount, setWhenDrawn, timeline } from '../state/blastPlayback';
 import { beginBusy, detonation, groundZero } from '../state/simulation';
 import {
   buildingBands,
@@ -679,6 +679,8 @@ function currentInsets(element: HTMLElement): Insets {
 /** Creates the MapLibre map, opening on the whole planet. Throws when the device has no WebGL 2. */
 function createMap(element: HTMLElement): MapLibreMap {
   registerOfflineProtocol();
+  // Areas stored before 1.8.5 get the style of the other theme too (quiet when offline).
+  void completeStoredAreas();
   const insets = currentInsets(element);
   const map = new maplibregl.Map({
     container: element,
@@ -726,6 +728,21 @@ export function MapView() {
     }
     mapFailed.value = false;
     mapHandle.map = map;
+    // Slow frames (no graphics card): the playback waits until the map has drawn a tick, data of
+    // the layers included, before it leaves its pause (state/blastPlayback, lib/pacing). A
+    // safety timer, in case the map is already idle and the event does not come.
+    setWhenDrawn((done) => {
+      let called = false;
+      const once = (): void => {
+        if (called) return;
+        called = true;
+        clearTimeout(safety);
+        map.off('idle', once);
+        done();
+      };
+      const safety = setTimeout(once, 5000);
+      map.once('idle', once);
+    });
     // For diagnosis from the developer tools: __atomicAtlas.map is the MapLibre map.
     (globalThis as { __atomicAtlas?: unknown }).__atomicAtlas = mapHandle;
     applyStyle();
@@ -1044,7 +1061,10 @@ export function MapView() {
       popup?.remove();
       marker.remove();
       map.remove();
-      if (mapHandle.map === map) mapHandle.map = null;
+      if (mapHandle.map === map) {
+        mapHandle.map = null;
+        setWhenDrawn((done) => done());
+      }
     };
   }, []);
 

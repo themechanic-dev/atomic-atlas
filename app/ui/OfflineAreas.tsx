@@ -10,8 +10,6 @@ import { clearAreas, countTiles, downloadArea, MAX_TILES, offlineAreas } from '.
 import { settings } from '../state/settings';
 import { Button } from './controls';
 
-const OPENFREEMAP = { dark: 'https://tiles.openfreemap.org/styles/dark', light: 'https://tiles.openfreemap.org/styles/liberty' } as const;
-
 export function OfflineAreas() {
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +31,7 @@ export function OfflineAreas() {
     setError(null);
     setProgress(0);
     try {
-      await downloadArea(OPENFREEMAP[settings.value.theme], bounds, setProgress);
+      await downloadArea(bounds, setProgress);
     } catch {
       setError(t('settings.offline.error'));
     } finally {
