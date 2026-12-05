@@ -11,6 +11,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { app, type WebContents } from 'electron';
 import { download } from './download';
+import { engineCommand, forgetEngine, rememberEngine, setprivAvailable, stopLeftoverEngine } from './engineProcess';
 
 const LLAMA_RELEASE = 'https://github.com/ggml-org/llama.cpp/releases/download/b12308';
 
@@ -57,6 +58,13 @@ function engineArchives(): Record<EngineKind, { url: string; file: string; bytes
 const root = (): string => join(app.getPath('userData'), 'assistant');
 const engineDir = (kind: EngineKind): string => join(root(), 'engine', kind);
 const modelsDir = (): string => join(root(), 'models');
+/** The process id of the running engine, so the next start can stop one a crash left behind. */
+const enginePidFile = (): string => join(root(), 'engine.pid');
+
+/** At the app's start: stops an engine an earlier run left running (force quit, crash). */
+export function stopLeftoverAssistant(): void {
+  if (stopLeftoverEngine(enginePidFile())) console.info('assistant: stopped an engine left from an earlier run');
+}
 
 /** The server program inside an unpacked archive, wherever the archive put it. */
 function serverPath(kind: EngineKind): string | null {
@@ -222,10 +230,13 @@ async function launch(kind: EngineKind): Promise<boolean> {
   if (!exe || !model) return false;
   const port = await freePort();
   const args = ['-m', model.path, '--host', '127.0.0.1', '--port', String(port), '-c', '8192', '--jinja', '--reasoning', 'off', '-sm', 'none', '-ngl', offload ? '99' : '0', '--no-webui'];
-  const child = spawn(exe, args, { cwd: join(exe, '..'), stdio: 'ignore', windowsHide: true });
+  const command = engineCommand(exe, args, process.platform, setprivAvailable());
+  const child = spawn(command.command, command.args, { cwd: join(exe, '..'), stdio: 'ignore', windowsHide: true });
+  rememberEngine(enginePidFile(), child.pid);
   let exited = false;
   child.on('exit', () => {
     exited = true;
+    forgetEngine(enginePidFile());
     if (server === child) {
       server = null;
       serverPort = 0;

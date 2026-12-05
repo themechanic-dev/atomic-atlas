@@ -5,7 +5,7 @@ import { app, BrowserWindow, ipcMain, Menu, nativeTheme, protocol, screen, shell
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
-import { assistantStatus, chat, installAssistant, removeAssistant, startAssistant, stopAssistant } from './assistant';
+import { assistantStatus, chat, installAssistant, removeAssistant, startAssistant, stopAssistant, stopLeftoverAssistant } from './assistant';
 import { installVoice, removeVoice, stopSpeaking, synthesize, voiceStatus } from './voice';
 import { fetchPopulationTile, readPopulationTile, removePopulationTile } from './population';
 
@@ -339,6 +339,8 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('population:read-tile', (_event, name: unknown) => readPopulationTile(name));
     ipcMain.handle('population:remove-tile', (_event, name: unknown) => removePopulationTile(name));
     app.on('will-quit', () => void stopAssistant());
+    // An engine a force quit or a crash left running holds GBs of memory: stopped now.
+    stopLeftoverAssistant();
 
     createWindow();
     app.on('activate', () => {
