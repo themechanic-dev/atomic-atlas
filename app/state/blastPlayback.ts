@@ -4,7 +4,7 @@
 import { batch, computed, effect, signal } from '@preact/signals';
 import type { CloudShape } from '@physics/timeline/cloudShape';
 import { blastTimeline, fireballRadiusAtM, type BlastTimeline } from '@physics/timeline/playback';
-import { pauseAfterFrame, SLOW_FRAME_MS } from '../lib/pacing';
+import { createPacer } from '../lib/pacing';
 import { settings } from './settings';
 import { detonation } from './simulation';
 
@@ -18,17 +18,9 @@ export const BLAST_RATES = [0.1, 0.25, 1, 10] as const;
 export const blastRate = signal<number>(1);
 let frame = 0;
 let lastTick = 0;
-/** The pause left after a slow frame (lib/pacing). */
-let pacing: ReturnType<typeof setTimeout> | undefined;
-
-/** When the last tick began (performance.now()). */
-let tickStartedAt = 0;
-/** The pacing in progress belongs to this play: a pause or a seek starts a new one. */
-let pacingRun = 0;
-
 /**
- * Calls back once the map has drawn everything a tick changed (set by the map view: its `idle`
- * event, which also waits for the new data of the layers). Without a map, at once.
+ * Calls back once the map has drawn what a tick changed (set by the map view: idle, or two
+ * drawings, or a safety time). Without a map, at once.
  */
 let whenDrawn: (done: () => void) => void = (done) => done();
 
@@ -37,31 +29,25 @@ export function setWhenDrawn(fn: (done: () => void) => void): void {
 }
 
 /**
- * The next tick: at once while frames are fast; when they are slow (no graphics card), only
- * after the map has drawn the last tick and then waited as long again, so half the time is
- * free for clicks (lib/pacing).
+ * Frames on every screen frame while they are fast; when the map draws slowly (no graphics
+ * card), a pause as long as the drawing after each tick, so half the time is free for clicks
+ * (lib/pacing).
  */
-function nextTick(intervalMs: number): void {
-  if (pauseAfterFrame(intervalMs) === 0) {
-    frame = requestAnimationFrame(tick);
-    return;
-  }
-  const run = pacingRun;
-  whenDrawn(() => {
-    if (run !== pacingRun || !blastPlaying.peek()) return;
-    const busy = performance.now() - tickStartedAt;
-    pacing = setTimeout(() => {
-      pacing = undefined;
-      if (run === pacingRun) frame = requestAnimationFrame(tick);
-    }, Math.max(pauseAfterFrame(busy), SLOW_FRAME_MS));
-  });
-}
+const pacer = createPacer({
+  frame: (next) => {
+    frame = requestAnimationFrame(next);
+  },
+  later: (callback, ms) => {
+    const timer = setTimeout(callback, ms);
+    return () => clearTimeout(timer);
+  },
+  drawn: (callback) => whenDrawn(callback),
+  now: () => performance.now(),
+});
 
 function stopTicks(): void {
-  pacingRun++;
+  pacer.stop();
   cancelAnimationFrame(frame);
-  clearTimeout(pacing);
-  pacing = undefined;
 }
 
 /** Counts the flashes, so the map can show each one once. */
@@ -179,11 +165,11 @@ function tick(now: number): void {
     frame = requestAnimationFrame(tick);
     return;
   }
-  tickStartedAt = performance.now();
+  const startedAt = performance.now();
   const interval = now - lastTick;
   // Real time, also when frames are slow (seconds apart without a graphics card); capped so a
   // long stall (the page in the background) does not jump the clock.
-  const elapsed = Math.min(interval, pauseAfterFrame(interval) > 0 ? 5000 : 1000) / 1000;
+  const elapsed = pacer.counted(interval) / 1000;
   lastTick = now;
   const next = blastClock.value + elapsed * blastRate.value;
   if (next >= line.durationS) {
@@ -194,7 +180,7 @@ function tick(now: number): void {
     return;
   }
   blastClock.value = next;
-  nextTick(interval);
+  pacer.next(tick, startedAt, interval);
 }
 
 export function playBlast(): void {

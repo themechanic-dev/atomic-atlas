@@ -63,7 +63,7 @@ const enginePidFile = (): string => join(root(), 'engine.pid');
 
 /** At the app's start: stops an engine an earlier run left running (force quit, crash). */
 export function stopLeftoverAssistant(): void {
-  if (stopLeftoverEngine(enginePidFile())) console.info('assistant: stopped an engine left from an earlier run');
+  if (stopLeftoverEngine(enginePidFile(), process.platform, join(root(), 'engine'))) console.info('assistant: stopped an engine left from an earlier run');
 }
 
 /** The server program inside an unpacked archive, wherever the archive put it. */

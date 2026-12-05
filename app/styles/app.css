@@ -579,9 +579,12 @@ p {
 }
 
 /* The pointer over a choice shows it can be picked (the tabs, the speeds, the units…). */
-.segmented button:hover:not(.is-selected):not(:disabled) {
-  background: var(--surface-3);
-  color: var(--text);
+/* Only where there is a pointer that hovers: on a touch screen the highlight would stay after a tap. */
+@media (hover: hover) {
+  .segmented button:hover:not(.is-selected):not(:disabled) {
+    background: var(--surface-3);
+    color: var(--text);
+  }
 }
 
 .switch {

@@ -9,8 +9,8 @@
 //    next start stops an engine left from before, after checking it really is llama-server.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
-import { basename } from 'node:path';
+import { existsSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, sep } from 'node:path';
 
 const SETPRIV = '/usr/bin/setpriv';
 
@@ -29,13 +29,38 @@ export function tasklistShowsEngine(output: string): boolean {
   return /^"llama-server\.exe"/im.test(output.trim());
 }
 
-/** Whether the process with this id is a llama-server (a process id can be reused by another program). */
-export function isEngine(pid: number, platform: NodeJS.Platform = process.platform): boolean {
+/**
+ * Whether a program file is this app's engine: a llama-server inside the app's own engine
+ * folder, so that a llama-server the user runs for something else is never taken for it.
+ */
+export function programIsEngine(program: string, engineRoot?: string): boolean {
+  if (!basename(program).startsWith('llama-server')) return false;
+  if (!engineRoot) return true;
+  const root = engineRoot.endsWith(sep) ? engineRoot : engineRoot + sep;
+  return program.startsWith(root);
+}
+
+/**
+ * Whether the process with this id is our llama-server (a process id can be reused by another
+ * program). On Linux the program's path must lie in `engineRoot`; Windows' process list gives
+ * only the name.
+ */
+export function isEngine(pid: number, platform: NodeJS.Platform = process.platform, engineRoot?: string): boolean {
   if (!(Number.isInteger(pid) && pid > 1)) return false;
   try {
-    if (platform === 'linux') return basename(readlinkSync(`/proc/${pid}/exe`)).startsWith('llama-server');
+    if (platform === 'linux') {
+      let root = engineRoot;
+      if (root) {
+        try {
+          root = realpathSync(root);
+        } catch {
+          // The folder is gone: compare with the path as given.
+        }
+      }
+      return programIsEngine(readlinkSync(`/proc/${pid}/exe`), root);
+    }
     if (platform === 'win32') {
-      const result = spawnSync('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true });
+      const result = spawnSync('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true, timeout: 5000 });
       return tasklistShowsEngine(result.stdout ?? '');
     }
   } catch {
@@ -58,7 +83,7 @@ export function forgetEngine(pidFile: string): void {
 }
 
 /** Stops an engine an earlier run left behind (a crash, a force quit). True when one was stopped. */
-export function stopLeftoverEngine(pidFile: string, platform: NodeJS.Platform = process.platform): boolean {
+export function stopLeftoverEngine(pidFile: string, platform: NodeJS.Platform = process.platform, engineRoot?: string): boolean {
   let pid = 0;
   try {
     pid = Number(readFileSync(pidFile, 'utf8').trim());
@@ -66,7 +91,7 @@ export function stopLeftoverEngine(pidFile: string, platform: NodeJS.Platform = 
     return false;
   }
   forgetEngine(pidFile);
-  if (!isEngine(pid, platform)) return false;
+  if (!isEngine(pid, platform, engineRoot)) return false;
   try {
     process.kill(pid);
     return true;

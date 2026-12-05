@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { engineCommand, forgetEngine, isEngine, rememberEngine, stopLeftoverEngine, tasklistShowsEngine } from '../desktop/engineProcess';
+import { engineCommand, forgetEngine, isEngine, programIsEngine, rememberEngine, stopLeftoverEngine, tasklistShowsEngine } from '../desktop/engineProcess';
 
 describe("the assistant's engine never outlives the app", () => {
   it('on Linux starts the engine through setpriv with a parent-death signal', () => {
@@ -41,5 +41,16 @@ describe("the assistant's engine never outlives the app", () => {
     expect(stopLeftoverEngine(file)).toBe(false);
     expect(existsSync(file)).toBe(false);
     expect(stopLeftoverEngine(join(dir, 'missing.pid'))).toBe(false);
+  });
+
+  it("takes only a llama-server inside the app's own engine folder for the engine", () => {
+    const root = '/home/u/snap/atomic-atlas/common/profile/assistant/engine';
+    expect(programIsEngine(`${root}/cpu/llama-b12308/llama-server`, root)).toBe(true);
+    expect(programIsEngine(`${root}/`.replace(/\/$/, '') + '/vulkan/llama-server', `${root}/`)).toBe(true);
+    // The user's own llama.cpp, or another app's: never stopped.
+    expect(programIsEngine('/usr/local/bin/llama-server', root)).toBe(false);
+    expect(programIsEngine('/home/u/llama.cpp/build/bin/llama-server', root)).toBe(false);
+    expect(programIsEngine(`${root}-other/cpu/llama-server`, root)).toBe(false);
+    expect(programIsEngine(`${root}/cpu/python3`, root)).toBe(false);
   });
 });

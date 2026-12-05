@@ -679,8 +679,6 @@ function currentInsets(element: HTMLElement): Insets {
 /** Creates the MapLibre map, opening on the whole planet. Throws when the device has no WebGL 2. */
 function createMap(element: HTMLElement): MapLibreMap {
   registerOfflineProtocol();
-  // Areas stored before 1.8.5 get the style of the other theme too (quiet when offline).
-  void completeStoredAreas();
   const insets = currentInsets(element);
   const map = new maplibregl.Map({
     container: element,
@@ -711,6 +709,9 @@ export function MapView() {
 
     const applyStyle = (): void => {
       const v = settings.value;
+      // Areas stored before 1.8.5 get the style of the other theme too (quiet when offline). Only
+      // with the detailed map in use: with the built-in map the app makes no network request.
+      if (v.mapSource === 'openfreemap' && !v.mapStyleUrl) void completeStoredAreas();
       map.setStyle(styleFor(v.mapSource, v.theme, v.language, v.mapStyleUrl), {
         transformStyle: (_previous, next) => tuneStyle(next, v.mapSource, v.theme, v.mapStyleUrl),
       });
@@ -729,19 +730,29 @@ export function MapView() {
     mapFailed.value = false;
     mapHandle.map = map;
     // Slow frames (no graphics card): the playback waits until the map has drawn a tick, data of
-    // the layers included, before it leaves its pause (state/blastPlayback, lib/pacing). A
-    // safety timer, in case the map is already idle and the event does not come.
+    // the layers included, before it leaves its pause (state/blastPlayback, lib/pacing). Drawn =
+    // the map is idle, or it has drawn twice since (the new data of a layer comes in the second
+    // drawing; a map that never goes idle, such as the animated water of a dam failure, still
+    // moves on), or a safety time has passed.
     setWhenDrawn((done) => {
       let called = false;
+      let drawings = 0;
       const once = (): void => {
         if (called) return;
         called = true;
         clearTimeout(safety);
         map.off('idle', once);
+        map.off('render', counted);
         done();
+      };
+      const counted = (): void => {
+        drawings += 1;
+        if (drawings >= 2) once();
       };
       const safety = setTimeout(once, 5000);
       map.once('idle', once);
+      map.on('render', counted);
+      map.triggerRepaint();
     });
     // For diagnosis from the developer tools: __atomicAtlas.map is the MapLibre map.
     (globalThis as { __atomicAtlas?: unknown }).__atomicAtlas = mapHandle;
