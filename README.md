@@ -93,7 +93,7 @@ Free and open source (MIT).
   own; the phone's male voice where it has one). The app never listens.
 - **"How was this calculated?"** Next to every number: the formula, the inputs,
   the source (section, figure or table) and how uncertain it is.
-- **Weapons catalog.** 125 systems of all nine nuclear-armed states, in service
+- **Weapons catalog.** 126 systems of all nine nuclear-armed states, in service
   and historical, each with its public source.
 - **Offline areas.** Download the detailed map of the area on screen, down to
   street level; there the map then works without internet. With it comes the

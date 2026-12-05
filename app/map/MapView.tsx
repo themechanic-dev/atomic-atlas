@@ -884,6 +884,11 @@ export function MapView() {
           popup?.remove();
         });
     });
+    // Escape closes the read-out, as it closes the windows.
+    const closeReadOut = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && popup?.isOpen()) popup.remove();
+    };
+    window.addEventListener('keydown', closeReadOut);
     marker.on('dragend', () => {
       if (mode.value === 'accident') accidentSite.value = normalise(marker.getLngLat());
       else groundZero.value = normalise(marker.getLngLat());
@@ -1058,6 +1063,7 @@ export function MapView() {
       resize.disconnect();
       disposers.forEach((dispose) => dispose());
       finishLoading();
+      window.removeEventListener('keydown', closeReadOut);
       popup?.remove();
       marker.remove();
       map.remove();

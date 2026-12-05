@@ -4,6 +4,8 @@
 
 :root {
   --bg: #16181b;
+  /* Around the globe, where the map has no ground. */
+  --space: #16181b;
   --surface: #1e2125;
   --surface-2: #272b30;
   --surface-3: #31363c;
@@ -30,6 +32,8 @@
 
 :root[data-theme='light'] {
   --bg: #f3f1ec;
+  /* Cool grey: apart from the cream land and the blue sea, so the globe stands out. */
+  --space: #dde3e8;
   --surface: #ffffff;
   --surface-2: #f0ede6;
   --surface-3: #e4e0d7;
@@ -194,7 +198,7 @@ p {
 .map {
   position: absolute;
   inset: 0;
-  background: var(--bg);
+  background: var(--space);
 }
 
 .globe {
@@ -572,6 +576,12 @@ p {
   background: var(--accent);
   color: var(--accent-ink);
   font-weight: 650;
+}
+
+/* The pointer over a choice shows it can be picked (the tabs, the speeds, the units…). */
+.segmented button:hover:not(.is-selected):not(:disabled) {
+  background: var(--surface-3);
+  color: var(--text);
 }
 
 .switch {
