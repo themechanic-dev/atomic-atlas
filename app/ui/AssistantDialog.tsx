@@ -32,13 +32,15 @@ export function AssistantDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     void refreshAssistant();
   }, []);
-  // A question asked from a result is sent as soon as the assistant is ready.
+  // A question asked from a result is sent as soon as the assistant is ready, and after the
+  // answer being written, if there is one (before, it was dropped then: second review, 12/12).
   const pending = assistantQuestion.value;
+  const busy = thinking.value;
   useEffect(() => {
-    if (!pending || !status?.installed) return;
+    if (!pending || !status?.installed || busy) return;
     assistantQuestion.value = null;
     void ask(pending);
-  }, [pending, status?.installed]);
+  }, [pending, status?.installed, busy]);
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight });
   }, [messages.length, thinking.value, partialAnswer.value]);
