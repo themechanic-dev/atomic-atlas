@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atomic Atlas</title>
+<style>
+  html, body { margin: 0; background: #16181b; color: #e9e5dd; font-family: sans-serif; }
+  main { max-width: 32em; margin: 0 auto; padding: 56px 24px; line-height: 1.5; }
+  h1 { color: #f5a524; font-size: 1.4em; margin: 0 0 18px; }
+  p { margin: 0 0 14px; }
+  .dim { color: #a3a6a9; font-size: 0.9em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Atomic Atlas</h1>
+  <p id="message">Atomic Atlas could not load its page.</p>
+  <p id="detail">Close the app and open it again.</p>
+  <p id="version" class="dim"></p>
+</main>
+<script>
+// Android shows this page instead of the app (capacitor.config.json, server.errorPath) when the
+// phone's WebView is older than android.minWebViewVersion, and when the app's page could not load.
+// Without it an old WebView showed an empty dark screen (Android 11 with WebView 83, 12/12).
+// Plain ES5, and its own two languages: it has to run on WebViews the app itself cannot run on.
+var MIN_WEBVIEW = 94;
+(function () {
+  var match = /Chrome\/(\d+)/.exec(navigator.userAgent || '');
+  var version = match ? parseInt(match[1], 10) : 0;
+  var old = version > 0 && version < MIN_WEBVIEW;
+  var greek = /^el/i.test(navigator.language || '');
+  var text = greek
+    ? {
+        oldMessage: 'Το Android System WebView αυτού του κινητού είναι πολύ παλιό για το Atomic Atlas.',
+        oldDetail: 'Ενημέρωσε το «Android System WebView» και το «Google Chrome» από το Play Store και άνοιξε ξανά το Atomic Atlas.',
+        errorMessage: 'Το Atomic Atlas δεν μπόρεσε να φορτώσει τη σελίδα του.',
+        errorDetail: 'Κλείσε την εφαρμογή και άνοιξέ την ξανά. Αν συμβαίνει συνέχεια, ενημέρωσε το «Android System WebView» από το Play Store.',
+        version: 'Έκδοση WebView: {v} · χρειάζεται {min} ή νεότερη.'
+      }
+    : {
+        oldMessage: 'This phone’s Android System WebView is too old for Atomic Atlas.',
+        oldDetail: 'Update “Android System WebView” and “Google Chrome” from the Play Store, then open Atomic Atlas again.',
+        errorMessage: 'Atomic Atlas could not load its page.',
+        errorDetail: 'Close the app and open it again. If this keeps happening, update “Android System WebView” from the Play Store.',
+        version: 'WebView version: {v} · it needs {min} or newer.'
+      };
+  document.documentElement.lang = greek ? 'el' : 'en';
+  document.getElementById('message').textContent = old ? text.oldMessage : text.errorMessage;
+  document.getElementById('detail').textContent = old ? text.oldDetail : text.errorDetail;
+  if (version > 0) {
+    document.getElementById('version').textContent = text.version.replace('{v}', String(version)).replace('{min}', String(MIN_WEBVIEW));
+  }
+})();
+</script>
+</body>
+</html>
