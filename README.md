@@ -4,7 +4,7 @@
 
 **Try it in your browser: [themechanic.store/atomic-atlas](https://themechanic.store/atomic-atlas)**
 
-Download: [Linux (.deb)](https://github.com/themechanic-dev/atomic-atlas/releases/latest/download/atomic-atlas-linux-amd64.deb) · [Windows](https://github.com/themechanic-dev/atomic-atlas/releases/latest/download/Atomic-Atlas-Setup.exe) · [Android (APK)](https://github.com/themechanic-dev/atomic-atlas/releases/latest/download/atomic-atlas-android.apk)
+Download: [Linux (.deb)](https://github.com/themechanic-dev/atomic-atlas/releases/latest/download/atomic-atlas-linux-amd64.deb) · [Windows](https://github.com/themechanic-dev/atomic-atlas/releases/latest/download/Atomic-Atlas-Setup.exe) · [Android (APK)](https://github.com/themechanic-dev/atomic-atlas/releases/latest/download/atomic-atlas-android.apk) · Linux from the [Snap Store](https://snapcraft.io/atomic-atlas): `sudo snap install atomic-atlas`
 
 An educational simulator of what nuclear explosions do, on a real map and globe.
 Pick a place, a yield and a height of burst, and Atomic Atlas shows the blast,
