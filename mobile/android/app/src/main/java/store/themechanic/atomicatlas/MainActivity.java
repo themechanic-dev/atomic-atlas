@@ -1,5 +1,6 @@
 package store.themechanic.atomicatlas;
 
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.util.Log;
@@ -28,7 +29,9 @@ public class MainActivity extends BridgeActivity {
                 long now = SystemClock.elapsedRealtime();
                 if (lastRecovery != 0 && now - lastRecovery < 30_000) return false;
                 lastRecovery = now;
-                Log.w("AtomicAtlas", "The page renderer stopped (crash: " + detail.didCrash() + "); starting the page again.");
+                // Android calls this only from 8 on; the check keeps the build honest for Android 7.
+                boolean crashed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && detail.didCrash();
+                Log.w("AtomicAtlas", "The page renderer stopped (crash: " + crashed + "); starting the page again.");
                 recreate();
                 return true;
             }

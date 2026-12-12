@@ -78,6 +78,27 @@ public class AssistantPlugin extends Plugin {
         return ok;
     }
 
+    /**
+     * The engine's output goes to its log through a thread: ProcessBuilder.redirectOutput(File)
+     * exists only from Android 8. Reading it also keeps the engine's pipe from filling up.
+     */
+    private static void copyToLog(InputStream from, File log) {
+        Thread copier = new Thread(() -> {
+            try (InputStream in = from; OutputStream out = new FileOutputStream(log)) {
+                byte[] buffer = new byte[8192];
+                int n;
+                while ((n = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, n);
+                    out.flush();
+                }
+            } catch (Exception ignored) {
+                // The engine stopped, or the log cannot be written: nothing to keep.
+            }
+        }, "llama-server-log");
+        copier.setDaemon(true);
+        copier.start();
+    }
+
     /** Process.isAlive() exists only from Android 8; the app runs from Android 7. */
     private static boolean running(Process process) {
         try {
@@ -224,8 +245,8 @@ public class AssistantPlugin extends Plugin {
             args.add(String.valueOf(threads));
             ProcessBuilder builder = new ProcessBuilder(args);
             builder.redirectErrorStream(true);
-            builder.redirectOutput(new File(getContext().getCacheDir(), "llama-server.log"));
             server = builder.start();
+            copyToLog(server.getInputStream(), new File(getContext().getCacheDir(), "llama-server.log"));
             long started = System.currentTimeMillis();
             while (System.currentTimeMillis() - started < 180000) {
                 if (!running(server)) break;
