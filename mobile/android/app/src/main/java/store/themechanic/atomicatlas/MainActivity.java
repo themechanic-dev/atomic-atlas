@@ -12,11 +12,28 @@ import com.getcapacitor.WebViewListener;
 public class MainActivity extends BridgeActivity {
     /** When the page was last started again after its renderer stopped, to avoid a loop. */
     private static long lastRecovery = 0;
+    /** Saved with the screen's state once its page has asked whether to put the setup back. */
+    private static final String PAGE_ASKED = "atomicatlas.pageAsked";
     /**
      * True when Android recreated this screen from saved state (after recreate() below, or
-     * after it closed the app in the background); false when the user opened the app.
+     * after it closed the app in the background) and its page had already asked at start-up;
+     * false when the user opened the app. A page that stopped before it asked has nothing of
+     * this run to put back: what is stored may be an earlier run's, which the next page clears.
      */
     static volatile boolean recreated = false;
+    /** Whether this screen's page has asked (SessionPlugin), or the screen it replaces had. */
+    private volatile boolean pageAsked = false;
+
+    /** Called by SessionPlugin when the page asks at start-up. */
+    void markPageAsked() {
+        pageAsked = true;
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(PAGE_ASKED, pageAsked);
+    }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -25,7 +42,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AssistantPlugin.class);
         registerPlugin(PopulationPlugin.class);
         registerPlugin(SessionPlugin.class);
-        recreated = savedInstanceState != null;
+        recreated = savedInstanceState != null && savedInstanceState.getBoolean(PAGE_ASKED, false);
+        pageAsked = recreated;
         super.onCreate(savedInstanceState);
         // If the system stops the page's renderer (for example to free memory while the
         // assistant runs, or while another app is in front), the page is started again

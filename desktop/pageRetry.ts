@@ -30,3 +30,37 @@ export class PageRetries {
     return delay;
   }
 }
+
+/** A page given the setup back that dies again sooner than this is not given it again. */
+export const PAGE_RESTORE_SETTLE_MS = 60_000;
+
+/**
+ * Whether a page loaded again after its process died puts the user's setup back
+ * (app/state/session.ts):
+ * - only once a page of this run has asked: a page that dies before that has nothing of this
+ *   run to put back (what is stored may be an earlier run's, which the next page clears);
+ * - not if the page that was given the setup died again within PAGE_RESTORE_SETTLE_MS: the
+ *   setup itself may be what stops it, so the next page starts empty instead of looping.
+ */
+export class PageRestore {
+  private asked = false;
+  private pending = false;
+  private restoredAt: number | null = null;
+
+  constructor(private readonly settleMs: number = PAGE_RESTORE_SETTLE_MS) {}
+
+  /** The page's process died at `now` (ms); the page is about to be loaded again. */
+  lost(now: number): void {
+    const diedSoonAfterRestore = this.restoredAt !== null && now - this.restoredAt < this.settleMs;
+    this.pending = this.asked && !diedSoonAfterRestore;
+  }
+
+  /** The page asks at start-up (`now`, ms) whether to put the setup back: true once after a loss. */
+  ask(now: number): boolean {
+    this.asked = true;
+    const answer = this.pending;
+    this.pending = false;
+    this.restoredAt = answer ? now : null;
+    return answer;
+  }
+}

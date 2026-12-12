@@ -7,7 +7,7 @@ import { extname, join, normalize, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import { assistantStatus, chat, installAssistant, removeAssistant, startAssistant, stopAssistant, stopLeftoverAssistant } from './assistant';
 import { installVoice, removeVoice, stopSpeaking, synthesize, voiceStatus } from './voice';
-import { PageRetries } from './pageRetry';
+import { PageRestore, PageRetries } from './pageRetry';
 import { fetchPopulationTile, readPopulationTile, removePopulationTile } from './population';
 
 const APP_SCHEME = 'app';
@@ -201,8 +201,8 @@ function findIcon(): string | undefined {
   return candidates.find((p) => existsSync(p));
 }
 
-/** Set when the page is loaded again after its process died; read (and cleared) by the page once. */
-let pageReloadedAfterLoss = false;
+/** Whether a page loaded again after its process died puts the user's setup back. */
+const pageRestore = new PageRestore();
 
 function createWindow(): void {
   const state = loadWindowState();
@@ -256,8 +256,9 @@ function createWindow(): void {
     clearTimeout(retry);
     retry = setTimeout(() => {
       if (win.isDestroyed()) return;
-      // The new page puts the user's setup back (app/state/session.ts) instead of starting empty.
-      pageReloadedAfterLoss = true;
+      // The new page puts the user's setup back (app/state/session.ts) instead of starting empty,
+      // unless it has none of this run or the setup may be what stopped it (desktop/pageRetry.ts).
+      pageRestore.lost(Date.now());
       win.webContents.reload();
     }, pageRetries.next(Date.now()));
   });
@@ -329,11 +330,7 @@ if (!app.requestSingleInstanceLock()) {
       if (theme === 'dark' || theme === 'light' || theme === 'system') nativeTheme.themeSource = theme;
     });
     ipcMain.handle('app:quit', () => app.quit());
-    ipcMain.handle('app:page-restored', () => {
-      const restored = pageReloadedAfterLoss;
-      pageReloadedAfterLoss = false;
-      return restored;
-    });
+    ipcMain.handle('app:page-restored', () => pageRestore.ask(Date.now()));
     ipcMain.handle('voice:status', () => voiceStatus());
     ipcMain.handle('voice:install', (event, part: unknown) => installVoice(event.sender, part === 'male' || part === 'male2' ? part : 'base'));
     ipcMain.handle('voice:remove', () => removeVoice());

@@ -291,6 +291,14 @@ export async function initSession(): Promise<void> {
     }
     const session = parseSession(stored);
     if (session) applySession(session);
+  } else {
+    // A new start: what an earlier run left is not this run's setup. It is cleared at once, so
+    // it cannot come back if this page dies before its first save and is loaded again.
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // No storage: nothing to clear.
+    }
   }
   // Saving starts only now, so what was stored is not overwritten before it is read.
   let timer: ReturnType<typeof setTimeout> | null = null;
