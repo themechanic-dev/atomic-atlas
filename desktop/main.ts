@@ -8,6 +8,7 @@ import { Readable } from 'node:stream';
 import { assistantStatus, chat, installAssistant, removeAssistant, startAssistant, stopAssistant, stopLeftoverAssistant } from './assistant';
 import { installVoice, removeVoice, stopSpeaking, synthesize, voiceStatus } from './voice';
 import { PageRestore, PageRetries } from './pageRetry';
+import { helpersStoppedFromOutside } from './sessionEnd';
 import { fetchPopulationTile, readPopulationTile, removePopulationTile } from './population';
 
 const APP_SCHEME = 'app';
@@ -350,6 +351,16 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('population:read-tile', (_event, name: unknown) => readPopulationTile(name));
     ipcMain.handle('population:remove-tile', (_event, name: unknown) => removePopulationTile(name));
     app.on('will-quit', () => void stopAssistant());
+    // Logging out with the app open, the session stops its helper processes before it; the
+    // app then ends at once instead of aborting with a crash report (desktop/sessionEnd.ts).
+    // SIGKILL ends it before Chromium's next try, and leaves no report; the engine is stopped
+    // first (on Linux the kernel would stop it anyway, desktop/engineProcess.ts).
+    app.on('child-process-gone', (_event, details) => {
+      if (!helpersStoppedFromOutside(process.platform, details)) return;
+      console.info('helper processes were stopped from outside (the session is ending): quitting now');
+      void stopAssistant();
+      process.kill(process.pid, 'SIGKILL');
+    });
     // An engine a force quit or a crash left running holds GBs of memory: stopped now.
     stopLeftoverAssistant();
 
