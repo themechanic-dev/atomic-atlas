@@ -1,7 +1,9 @@
 import type { EffectRing } from '@physics/detonation';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import type { Point } from 'geojson';
 import { describe, expect, it } from 'vitest';
-import { cloudPathFeatures, inwardAnchor, ringLabelAnchor, ringLabelFeatures } from './overlays';
+import { cloudPathFeatures, inwardAnchor, ringLabelAnchor, ringLabelFeatures, ringLabelWidthPx } from './overlays';
 
 const AT = { lng: 30, lat: 25 };
 const ring = (id: string, radiusM: number): EffectRing => ({ id, radiusM }) as unknown as EffectRing;
@@ -99,15 +101,43 @@ describe('which way a ring label reads on screen', () => {
   });
 
   it('never runs a fitting label off the screen, at any phone width', () => {
-    const textPx = Math.min(label.length * 7.2, 14 * 12.5) + 6.25; // wrapped at 14 em
-    for (const width of [320, 360, 390, 411]) {
-      for (let x = 0; x <= width; x += 5) {
-        const anchor = ringLabelAnchor(x, width / 2, label, width);
-        const fitsSomewhere = x + textPx + 6 <= width || x - textPx - 6 >= 0;
-        if (!fitsSomewhere) continue;
-        if (anchor === 'left') expect(x + textPx + 6).toBeLessThanOrEqual(width);
-        else expect(x - textPx - 6).toBeGreaterThanOrEqual(0);
+    for (const text of [label, 'Εγκαύματα 1ου βαθμού · 3,56 km', '450 rad · 1,21 km']) {
+      const textPx = ringLabelWidthPx(text) + 6.25;
+      for (const width of [320, 360, 390, 411]) {
+        for (let x = 0; x <= width; x += 5) {
+          const anchor = ringLabelAnchor(x, width / 2, text, width);
+          const fitsSomewhere = x + textPx + 6 <= width || x - textPx - 6 >= 0;
+          if (!fitsSomewhere) continue;
+          if (anchor === 'left') expect(x + textPx + 6).toBeLessThanOrEqual(width);
+          else expect(x - textPx - 6).toBeGreaterThanOrEqual(0);
+        }
       }
     }
+  });
+
+  it('measures a label as MapLibre draws it: one line up to 14 em, longer ones wrapped into even lines', () => {
+    // One line: 290 units of Noto Sans Regular at 24 px, drawn at 12.5 px (measured on screen: 153 px).
+    expect(ringLabelWidthPx('3rd-degree burns · 2.47 km')).toBeCloseTo(151.0, 1);
+    // 359 units is more than 14 em (336), so two lines: “Εγκαύματα 1ου” / “βαθμού · 3,56 km”,
+    // the wider 188 units (seen on the S22, 12/12: about 97 px).
+    expect(ringLabelWidthPx('Εγκαύματα 1ου βαθμού · 3,56 km')).toBeCloseTo((188 * 12.5) / 24, 5);
+    expect(ringLabelWidthPx('')).toBe(0);
+    // A character the font table lacks counts as wide as the widest letters.
+    expect(ringLabelWidthPx('\u4e00')).toBeCloseTo((14 * 12.5) / 24, 5);
+  });
+
+  it('keeps a wrapped Greek label reading outwards where its two short lines fit (S22, 12/12)', () => {
+    // A 411 px wide phone, ground zero at 206 px, the 1st-degree burns label's point at 130 px:
+    // the label is two lines of about 98 px, which fit to the left. It read inwards across
+    // ground zero while its width was taken as one 175 px line.
+    expect(ringLabelAnchor(130, 206, 'Εγκαύματα 1ου βαθμού · 3,56 km', 411)).toBe('right');
+    expect(ringLabelAnchor(282, 206, 'Εγκαύματα 1ου βαθμού · 3,56 km', 411)).toBe('left');
+  });
+});
+
+describe('the label font table', () => {
+  it('matches the font the map draws labels with', () => {
+    // Fails when app/public/fonts changes without running scripts/label-glyph-advances.mjs.
+    expect(() => execFileSync(process.execPath, [fileURLToPath(new URL('../../scripts/label-glyph-advances.mjs', import.meta.url)), '--check'], { stdio: 'pipe' })).not.toThrow();
   });
 });

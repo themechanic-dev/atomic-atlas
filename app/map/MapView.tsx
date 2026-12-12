@@ -42,6 +42,8 @@ import {
   falloutReachM,
   inwardAnchor,
   ringLabelAnchor,
+  RING_LABEL_MAX_WIDTH_EM,
+  RING_LABEL_SIZE_PX,
   resultBounds,
   ringFeatures,
   ringLabelFeatures,
@@ -330,12 +332,12 @@ function addOverlays(map: MapLibreMap): void {
     layout: {
       'text-field': ['get', 'label'],
       'text-font': LABEL_FONT,
-      'text-size': 12.5,
+      'text-size': RING_LABEL_SIZE_PX,
       // Reading outwards from the ring, on whichever side of ground zero the label sits.
       'text-anchor': ['get', 'anchor'],
       'text-offset': ['case', ['==', ['get', 'anchor'], 'right'], ['literal', [-0.5, 0]], ['literal', [0.5, 0]]],
       'text-allow-overlap': false,
-      'text-max-width': 14,
+      'text-max-width': RING_LABEL_MAX_WIDTH_EM,
     },
     paint: {
       'text-color': theme === 'dark' ? '#f4efe6' : '#1f2124',

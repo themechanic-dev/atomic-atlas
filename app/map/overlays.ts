@@ -5,6 +5,7 @@ import { damageBand } from '@physics/damage/levels';
 import type { DetonationResult, EffectRing } from '@physics/detonation';
 import type { Feature, FeatureCollection, LineString, Point, Polygon } from 'geojson';
 import { circleRing, destination, fromWindFrame, unwrap, type LngLat } from '../lib/geo';
+import { LABEL_GLYPH_ADVANCES } from './labelGlyphs';
 import { settings } from '../state/settings';
 
 /** Colours of the effects; the same in the legend, the result list and on the map. */
@@ -240,11 +241,104 @@ export function inwardAnchor(screenDeg: number): LabelAnchor {
   return INWARD_ANCHORS[sector]!;
 }
 
-/** The ring labels' text: 12.5 px wide characters at most this wide (Noto Sans), wrapped at 14 em. */
-const RING_LABEL_CHAR_PX = 7.2;
-const RING_LABEL_MAX_PX = 14 * 12.5;
+/** The ring labels' text size and where it wraps (the 'aa-ring-labels' layer). */
+export const RING_LABEL_SIZE_PX = 12.5;
+export const RING_LABEL_MAX_WIDTH_EM = 14;
 /** The gap between a ring label's point and its text (`text-offset` 0.5 em). */
-const RING_LABEL_GAP_PX = 6.25;
+const RING_LABEL_GAP_PX = 0.5 * RING_LABEL_SIZE_PX;
+/** MapLibre lays text out at 24 px and scales it to the layer's size. */
+const ONE_EM = 24;
+/** A character the font table lacks: as far as the font's widest letters and digits. */
+const FALLBACK_ADVANCE = 14;
+/** Characters a line may end on, and the one it may begin with (maplibre-gl 6, `tagged_string.ts`). */
+const BREAKABLE = new Set([0x0a, 0x0d, 0x20, 0x26, 0x29, 0x2b, 0x2d, 0x2f, 0xad, 0xb7, 0x200b, 0x2010, 0x2013, 0x2027]);
+const BREAKABLE_BEFORE = new Set([0x28]);
+
+let glyphAdvances: Map<number, number> | null = null;
+function advanceOf(codePoint: number): number {
+  if (!glyphAdvances) {
+    glyphAdvances = new Map();
+    for (const [start, values] of LABEL_GLYPH_ADVANCES) values.forEach((v, i) => v >= 0 && glyphAdvances!.set(start + i, v));
+  }
+  return glyphAdvances.get(codePoint) ?? FALLBACK_ADVANCE;
+}
+
+interface LineBreak {
+  index: number;
+  x: number;
+  prior: LineBreak | null;
+  badness: number;
+}
+
+/**
+ * How wide a ring label is drawn, in pixels: the widest of its lines once wrapped the way
+ * MapLibre wraps it (maplibre-gl 6, `TaggedString.determineLineBreaks`): text longer than
+ * 14 em is broken at spaces and similar characters into lines of about equal width. The
+ * widths come from the label font's own glyphs (labelGlyphs.ts). A Greek label such as
+ * “Εγκαύματα 1ου βαθμού · 3,56 km” is two lines, about 98 px, not one of 175.
+ */
+export function ringLabelWidthPx(text: string): number {
+  const chars = Array.from(text);
+  const codes = chars.map((c) => c.codePointAt(0)!);
+  const advances = codes.map(advanceOf);
+  const isSpace = (c: string): boolean => /\s/u.test(c);
+  const total = advances.reduce((a, b) => a + b, 0);
+  const maxWidth = RING_LABEL_MAX_WIDTH_EM * ONE_EM;
+  let breaks: number[];
+  if (total > 0 && total <= maxWidth && !/[\n\r]/.test(text)) {
+    breaks = [chars.length];
+  } else {
+    const target = total / Math.max(1, Math.ceil(total / maxWidth));
+    const badness = (width: number, penalty: number, last: boolean): number => {
+      const ragged = (width - target) ** 2;
+      if (last) return width < target ? ragged / 2 : ragged * 2;
+      return ragged + Math.abs(penalty) * penalty;
+    };
+    const potential: LineBreak[] = [];
+    const evaluate = (index: number, x: number, penalty: number, last: boolean): LineBreak => {
+      let prior: LineBreak | null = null;
+      let best = badness(x, penalty, last);
+      for (const candidate of potential) {
+        const b = badness(x - candidate.x, penalty, last) + candidate.badness;
+        if (b <= best) {
+          prior = candidate;
+          best = b;
+        }
+      }
+      return { index, x, prior, badness: best };
+    };
+    let x = 0;
+    for (let i = 0; i < chars.length; i++) {
+      if (i > 0) {
+        const previous = codes[i - 1]!;
+        const code = codes[i]!;
+        if (BREAKABLE.has(previous) || (i + 1 < chars.length && BREAKABLE_BEFORE.has(code))) {
+          let penalty = 0;
+          if (previous === 0x0a || previous === 0x0d) penalty -= 10000;
+          if (previous === 0x28) penalty += 50;
+          if (code === 0x29) penalty += 50;
+          potential.push(evaluate(i, x, penalty, false));
+        }
+      }
+      if (!isSpace(chars[i]!)) x += advances[i]!;
+    }
+    breaks = [];
+    for (let b: LineBreak | null = evaluate(chars.length, x, 0, true); b; b = b.prior) breaks.unshift(b.index);
+  }
+  let widest = 0;
+  let start = 0;
+  for (const end of breaks) {
+    let from = start;
+    let to = end;
+    while (from < to && isSpace(chars[from]!)) from++;
+    while (to > from && isSpace(chars[to - 1]!)) to--;
+    let width = 0;
+    for (let i = from; i < to; i++) width += advances[i]!;
+    widest = Math.max(widest, width);
+    start = end;
+  }
+  return (widest * RING_LABEL_SIZE_PX) / ONE_EM;
+}
 
 /**
  * Which way a ring's label reads on screen, given where its point is (`x`), where ground zero
@@ -255,7 +349,7 @@ const RING_LABEL_GAP_PX = 6.25;
  * 'left' puts the text to the right of its point, 'right' to the left of it.
  */
 export function ringLabelAnchor(x: number, centreX: number, text: string, widthPx: number, marginPx = 6): 'left' | 'right' {
-  const textPx = Math.min(text.length * RING_LABEL_CHAR_PX, RING_LABEL_MAX_PX) + RING_LABEL_GAP_PX;
+  const textPx = ringLabelWidthPx(text) + RING_LABEL_GAP_PX;
   const fitsRight = x + textPx + marginPx <= widthPx;
   const fitsLeft = x - textPx - marginPx >= 0;
   const outwards = x >= centreX ? 'left' : 'right';
