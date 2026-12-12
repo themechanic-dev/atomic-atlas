@@ -52,6 +52,7 @@ import {
 } from './overlays';
 import { closeupRange, mode, panelOpen, WIDE_LAYOUT } from '../state/ui';
 import { createBuildingDamage, DAMAGE_LAYER } from './buildingDamage';
+import { framesDetonationOnSwitch } from './framing';
 import { createMushroomLayer, MUSHROOM_LAYER } from './mushroom';
 import { smallDevice } from '../lib/platform';
 import { LABEL_FONT, skyFor, styleFor, TERRAIN_TILES, tuneStyle } from './style';
@@ -969,6 +970,8 @@ export function MapView() {
       else groundZero.value = normalise(marker.getLngLat());
     });
 
+    /** The simulator in front the last time the map looked, to tell where a change came from. */
+    let shownMode = untracked(() => mode.value);
     const disposers = [
       // Water: wave rings, flooded land, the way of the water from a failed dam.
       effect(() => {
@@ -1115,6 +1118,15 @@ export function MapView() {
         popup?.remove();
         if (untracked(() => mode.value) !== 'detonation') return;
         untracked(() => fitDetonation(current, false, 1600));
+      }),
+      // Coming back from the accident simulator, whose plume took the view: the detonation
+      // comes back into view, as the plume does when the accident simulator comes to the front.
+      effect(() => {
+        const now = mode.value;
+        const before = shownMode;
+        shownMode = now;
+        const current = untracked(() => detonation.value);
+        if (current && framesDetonationOnSwitch(before, now)) untracked(() => fitDetonation(current, false, 1600));
       }),
       // At the end of the playback the rest of the fallout unfolds: the view widens with it,
       // and narrows back to the rings when the playback goes back in time.
