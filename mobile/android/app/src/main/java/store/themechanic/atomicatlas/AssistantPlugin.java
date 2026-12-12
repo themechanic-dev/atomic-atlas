@@ -14,7 +14,6 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
-import java.net.ServerSocket;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -39,8 +38,7 @@ public class AssistantPlugin extends Plugin {
 
     private volatile boolean installing = false;
     private volatile String lastError = null;
-    private Process server = null;
-    private int port = 0;
+    private final EngineProcess engine = new EngineProcess();
 
     private File modelsDir() {
         return new File(getContext().getFilesDir(), "assistant/models");
@@ -99,16 +97,6 @@ public class AssistantPlugin extends Plugin {
         copier.start();
     }
 
-    /** Process.isAlive() exists only from Android 8; the app runs from Android 7. */
-    private static boolean running(Process process) {
-        try {
-            process.exitValue();
-            return false;
-        } catch (IllegalThreadStateException stillRunning) {
-            return true;
-        }
-    }
-
     private String[] installedModel() {
         for (int i = MODELS.length - 1; i >= 0; i--) {
             File f = new File(modelsDir(), MODELS[i][2]);
@@ -126,8 +114,9 @@ public class AssistantPlugin extends Plugin {
         s.put("installed", model != null && supported);
         s.put("size", model == null ? null : model[0]);
         s.put("installing", installing);
-        s.put("running", server != null && port > 0);
-        s.put("device", server != null && port > 0 ? "cpu" : null);
+        boolean running = engine.running();
+        s.put("running", running);
+        s.put("device", running ? "cpu" : null);
         s.put("needsRuntime", false);
         s.put("error", lastError);
         return s;
@@ -218,59 +207,67 @@ public class AssistantPlugin extends Plugin {
         call.resolve(status());
     }
 
-    private synchronized boolean startServer() {
-        if (server != null && port > 0) return true;
-        String[] model = installedModel();
-        if (model == null || !serverBinary().exists()) return false;
+    private boolean startServer() {
+        // Nothing installed is not an error of the engine.
+        if (!engine.running() && (installedModel() == null || !serverBinary().exists())) return false;
         try {
-            try (ServerSocket probe = new ServerSocket(0)) {
-                port = probe.getLocalPort();
-            }
-            int threads = Math.max(2, Math.min(6, Runtime.getRuntime().availableProcessors() - 2));
-            List<String> args = new ArrayList<>();
-            args.add(serverBinary().getPath());
-            args.add("-m");
-            args.add(new File(modelsDir(), model[2]).getPath());
-            args.add("--host");
-            args.add("127.0.0.1");
-            args.add("--port");
-            args.add(String.valueOf(port));
-            args.add("-c");
-            args.add("4096");
-            args.add("--jinja");
-            args.add("--reasoning");
-            args.add("off");
-            args.add("--no-webui");
-            args.add("-t");
-            args.add(String.valueOf(threads));
-            ProcessBuilder builder = new ProcessBuilder(args);
-            builder.redirectErrorStream(true);
-            server = builder.start();
-            copyToLog(server.getInputStream(), new File(getContext().getCacheDir(), "llama-server.log"));
-            long started = System.currentTimeMillis();
-            while (System.currentTimeMillis() - started < 180000) {
-                if (!running(server)) break;
-                try {
-                    HttpURLConnection health = (HttpURLConnection) new URL("http://127.0.0.1:" + port + "/health").openConnection();
-                    health.setConnectTimeout(1000);
-                    if (health.getResponseCode() == 200) return true;
-                } catch (Exception ignored) {
-                    // Not listening yet.
-                }
-                Thread.sleep(500);
-            }
+            if (engine.start(this::launchServer, AssistantPlugin::answers, 180000)) return true;
         } catch (Exception e) {
             lastError = e.getMessage();
         }
-        stopServer();
         if (lastError == null) lastError = "The assistant could not be started.";
         return false;
     }
 
-    private synchronized void stopServer() {
-        if (server != null) server.destroy();
-        server = null;
-        port = 0;
+    /** Starts llama-server with the installed model on this port; null when there is no model. */
+    private Process launchServer(int port) throws Exception {
+        String[] model = installedModel();
+        if (model == null || !serverBinary().exists()) return null;
+        int threads = Math.max(2, Math.min(6, Runtime.getRuntime().availableProcessors() - 2));
+        List<String> args = new ArrayList<>();
+        args.add(serverBinary().getPath());
+        args.add("-m");
+        args.add(new File(modelsDir(), model[2]).getPath());
+        args.add("--host");
+        args.add("127.0.0.1");
+        args.add("--port");
+        args.add(String.valueOf(port));
+        args.add("-c");
+        args.add("4096");
+        args.add("--jinja");
+        args.add("--reasoning");
+        args.add("off");
+        args.add("--no-webui");
+        args.add("-t");
+        args.add(String.valueOf(threads));
+        ProcessBuilder builder = new ProcessBuilder(args);
+        builder.redirectErrorStream(true);
+        Process server = builder.start();
+        copyToLog(server.getInputStream(), new File(getContext().getCacheDir(), "llama-server.log"));
+        return server;
+    }
+
+    private static boolean answers(int port) {
+        try {
+            HttpURLConnection health = (HttpURLConnection) new URL("http://127.0.0.1:" + port + "/health").openConnection();
+            health.setConnectTimeout(1000);
+            return health.getResponseCode() == 200;
+        } catch (Exception notYet) {
+            return false;
+        }
+    }
+
+    private void stopServer() {
+        engine.stop();
+    }
+
+    /**
+     * Ends the engine for good, without waiting for a start under way: its page is gone. Called
+     * when the screen goes, and by MainActivity when the page stops in the background (the
+     * engine holds 1.3 to 2.7 GB, and nothing is left to read its answer).
+     */
+    void close() {
+        engine.close();
     }
 
     @PluginMethod
@@ -299,7 +296,7 @@ public class AssistantPlugin extends Plugin {
                 request.put("temperature", 0.3);
                 request.put("max_tokens", 700);
                 request.put("stream", true);
-                HttpURLConnection connection = (HttpURLConnection) new URL("http://127.0.0.1:" + port + "/v1/chat/completions").openConnection();
+                HttpURLConnection connection = (HttpURLConnection) new URL("http://127.0.0.1:" + engine.port() + "/v1/chat/completions").openConnection();
                 connection.setRequestMethod("POST");
                 connection.setDoOutput(true);
                 connection.setConnectTimeout(5000);
@@ -395,6 +392,6 @@ public class AssistantPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
-        stopServer();
+        close();
     }
 }

@@ -70,29 +70,47 @@ describe('color-mix() on a WebView older than 111', () => {
 
   it('keeps the look of the variants of the rules it changes', () => {
     // The block's .swatch comes after .swatch-fireball, so on an old WebView it won over the
-    // fireball's own background (second review, 12/12): a variant that sets a property the
-    // block changes is set again after it, inside the block.
-    const names = (body: string) =>
-      body.split(';').map((declaration) => declaration.split(':')[0]?.trim() ?? '').filter(Boolean);
+    // fireball's own background (second review, 12/12). A variant that sets a property the
+    // block changes, or one of its longhands or shorthands (background and background-clip),
+    // gets each of those set again after it, inside the block, unless the block already gives
+    // it the variant's own value (third review, 12/12).
+    const declarations = (body: string) =>
+      new Map(
+        body
+          .split(';')
+          .map((declaration) => {
+            const colon = declaration.indexOf(':');
+            return [declaration.slice(0, colon).trim(), declaration.slice(colon + 1).trim()] as const;
+          })
+          .filter(([name]) => name),
+      );
+    const related = (a: string, b: string) => a === b || a.startsWith(b + '-') || b.startsWith(a + '-');
     const block = [...fallback.slice(fallback.indexOf('{') + 1).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((match) => ({
       selectors: (match[1] ?? '').split(',').map((part) => part.trim()),
-      body: match[2] ?? '',
+      body: declarations(match[2] ?? ''),
     }));
-    let variants = 0;
+    let checked = 0;
     block.forEach((changed, at) => {
-      const changes = names(changed.body);
       for (const selector of changed.selectors) {
         for (const rule of rules) {
+          const own = declarations(rule.body);
           for (const variant of rule.selectors) {
             if (!variant.startsWith(selector + '-')) continue;
-            if (!names(rule.body).some((name) => changes.includes(name))) continue;
-            variants++;
-            const again = block.findIndex((later) => later.selectors.includes(variant));
+            const touched = [...changed.body.keys()].filter(
+              (name) =>
+                [...own.keys()].some((mine) => related(mine, name)) && own.get(name) !== changed.body.get(name),
+            );
+            if (touched.length === 0) continue;
+            const again = block.findIndex((later, index) => index > at && later.selectors.includes(variant));
             expect(again, variant).toBeGreaterThan(at);
+            for (const name of touched) {
+              checked++;
+              expect(block[again]?.body.has(name), `${variant} sets ${name} again`).toBe(true);
+            }
           }
         }
       }
     });
-    expect(variants).toBeGreaterThan(0);
+    expect(checked).toBeGreaterThan(0);
   });
 });

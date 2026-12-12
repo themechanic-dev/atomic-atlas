@@ -10,6 +10,7 @@ import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.PluginHandle;
 import com.getcapacitor.WebViewListener;
 
 public class MainActivity extends BridgeActivity {
@@ -91,9 +92,12 @@ public class MainActivity extends BridgeActivity {
                 // In the background the page starts again only when the app comes back to the
                 // front. A new page there only took memory while the system was short of it, and
                 // when the system stopped it again within a minute that counted as a fault of the
-                // setup, so the user came back to an empty map (second review, 12/12).
+                // setup, so the user came back to an empty map (second review, 12/12). The
+                // assistant's engine stops with the page: it holds 1.3 to 2.7 GB, and no page is
+                // left to read its answer (third review, 12/12).
                 if (!inFront) {
                     destroyWebView(view);
+                    closeAssistant();
                     restartOnStart = true;
                     Log.w("AtomicAtlas", "The page renderer stopped in the background (crash: " + crashed
                         + "); the page starts again when the app comes back to the front.");
@@ -163,6 +167,14 @@ public class MainActivity extends BridgeActivity {
         // screen's, on the same renderer (measured 12/12, Android 15: 2 WebViews after one
         // restore), and when that renderer stopped Android closed the app.
         destroyWebView(view);
+    }
+
+    /** Ends this screen's assistant engine, also one still loading, without waiting for it. */
+    private void closeAssistant() {
+        PluginHandle handle = bridge == null ? null : bridge.getPlugin("Assistant");
+        if (handle != null && handle.getInstance() instanceof AssistantPlugin) {
+            ((AssistantPlugin) handle.getInstance()).close();
+        }
     }
 
     private static void destroyWebView(WebView view) {
