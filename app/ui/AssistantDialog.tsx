@@ -45,7 +45,8 @@ export function AssistantDialog({ onClose }: { onClose: () => void }) {
 
   const send = (): void => {
     const question = text.trim();
-    if (!question) return;
+    // While an answer is written the question would be dropped: it stays in the box instead.
+    if (!question || thinking.value) return;
     setText('');
     void ask(question);
   };
@@ -142,7 +143,8 @@ export function AssistantDialog({ onClose }: { onClose: () => void }) {
       footer={
         status?.installed ? (
           <>
-            <Button kind="ghost" onClick={clearConversation} testId="assistant-clear">
+            {/* Not while an answer is written: the new conversation could not be asked anything until it ends. */}
+            <Button kind="ghost" onClick={clearConversation} disabled={thinking.value} testId="assistant-clear">
               {t('assistant.clear')}
             </Button>
             <Button kind="ghost" onClick={() => void removeAssistant()} testId="assistant-remove">

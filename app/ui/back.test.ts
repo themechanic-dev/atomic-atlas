@@ -7,17 +7,22 @@ interface Element {
   role?: string;
   /** The classes of its parent. */
   parent?: string[];
+  /** False in a hidden view (display: none): no boxes. */
+  shown?: boolean;
 }
 
 const dialog: Element = { classes: ['dialog'], role: 'dialog', parent: ['dialog-backdrop'] };
 const readOut: Element = { classes: ['maplibregl-popup', 'maplibregl-popup-anchor-bottom'] };
 /** CesiumJS's credits window: in the page all the time, hidden until asked for. */
-const cesiumCredits: Element = { classes: ['cesium-credit-lightbox'], role: 'dialog', parent: ['cesium-credit-lightbox-overlay'] };
+const cesiumCredits: Element = { classes: ['cesium-credit-lightbox'], role: 'dialog', parent: ['cesium-credit-lightbox-overlay'], shown: false };
+/** A read-out left open on the map, hidden while the globe's tabs are open. */
+const hiddenReadOut: Element = { ...readOut, shown: false };
 
 /** `.a`, `[role="b"]` or both together, against one element's classes and role. */
 function matchesOne(selector: string, classes: string[], role?: string): boolean {
+  // Anything else, a space (any descendant) among it, is not understood: better an error than a wrong match.
   const rest = selector.replace(/\.([\w-]+)|\[role="([\w-]+)"\]/g, '');
-  if (rest.trim() !== '' || selector.trim() === '') throw new Error(`selector not understood here: ${selector}`);
+  if (rest !== '' || selector === '') throw new Error(`selector not understood here: ${selector}`);
   for (const match of selector.matchAll(/\.([\w-]+)|\[role="([\w-]+)"\]/g)) {
     if (match[1] && !classes.includes(match[1])) return false;
     if (match[2] && role !== match[2]) return false;
@@ -39,7 +44,8 @@ function page(open: Element[]): BackPage & { sent: Event[] } {
   const sent: Event[] = [];
   return {
     sent,
-    querySelector: (selector: string) => open.find((element) => matches(selector, element)) ?? null,
+    querySelectorAll: (selector: string) =>
+      open.filter((element) => matches(selector, element)).map((element) => ({ getClientRects: () => ({ length: element.shown === false ? 0 : 1 }) })),
     dispatchEvent: (event: Event) => {
       sent.push(event);
       return true;
@@ -75,6 +81,12 @@ describe("Android's Back", () => {
     expect(p.sent).toHaveLength(0);
   });
 
+  it('leaves the app with only a read-out on the hidden map (the globe on screen)', () => {
+    const p = page([hiddenReadOut]);
+    expect(closeTopmost(p, escape)).toBe(false);
+    expect(p.sent).toHaveLength(0);
+  });
+
   it("still closes the app's window when the globe is there too", () => {
     const p = page([cesiumCredits, dialog]);
     expect(closeTopmost(p, escape)).toBe(true);
@@ -86,5 +98,8 @@ describe("Android's Back", () => {
     expect(matches(CLOSABLE, readOut)).toBe(true);
     expect(matches(CLOSABLE, cesiumCredits)).toBe(false);
     expect(matches('[role="dialog"]', cesiumCredits)).toBe(true);
+    // The test's own reading of selectors: what it does not understand fails, it is not guessed.
+    expect(() => matches('.dialog-backdrop [role="dialog"]', dialog)).toThrow();
+    expect(() => matches('.a > .b > .c', dialog)).toThrow();
   });
 });
