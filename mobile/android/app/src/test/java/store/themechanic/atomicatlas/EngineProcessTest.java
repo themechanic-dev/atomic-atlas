@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -42,7 +43,7 @@ public class EngineProcessTest {
     }
 
     /** Starts the engine on another thread (it waits for an answer that never comes). */
-    private Thread startInBackground(EngineProcess engine, AtomicReference<Boolean> result) {
+    private Thread startInBackground(EngineProcess engine, AtomicReference<EngineProcess.Start> result) {
         Thread thread = new Thread(() -> {
             try {
                 result.set(engine.start(sleeper, neverReady, 60_000));
@@ -65,7 +66,7 @@ public class EngineProcessTest {
     @Test
     public void stopDuringALongStartDoesNotWaitForIt() throws Exception {
         EngineProcess engine = new EngineProcess();
-        AtomicReference<Boolean> result = new AtomicReference<>();
+        AtomicReference<EngineProcess.Start> result = new AtomicReference<>();
         Thread start = startInBackground(engine, result);
         waitUntilLaunched(engine);
         Process process = last();
@@ -78,7 +79,7 @@ public class EngineProcessTest {
         assertTrue("stop() took " + tookMs + " ms", tookMs < 500);
         start.join(3000);
         assertFalse("the start went on after the stop", start.isAlive());
-        assertEquals(Boolean.FALSE, result.get());
+        assertEquals(EngineProcess.Start.NOT_STARTED, result.get());
         assertTrue("the engine was not ended", process.waitFor(3, TimeUnit.SECONDS));
         assertFalse(engine.running());
     }
@@ -86,7 +87,7 @@ public class EngineProcessTest {
     @Test
     public void closeDuringALongStartEndsItAndNoStartFollows() throws Exception {
         EngineProcess engine = new EngineProcess();
-        AtomicReference<Boolean> result = new AtomicReference<>();
+        AtomicReference<EngineProcess.Start> result = new AtomicReference<>();
         Thread start = startInBackground(engine, result);
         waitUntilLaunched(engine);
         Process process = last();
@@ -95,19 +96,19 @@ public class EngineProcessTest {
         engine.close();
         assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - begin) < 500);
         start.join(3000);
-        assertEquals(Boolean.FALSE, result.get());
+        assertEquals(EngineProcess.Start.NOT_STARTED, result.get());
         assertTrue(process.waitFor(3, TimeUnit.SECONDS));
 
         // A chat that asks for the engine after its screen went starts nothing.
-        assertFalse(engine.start(sleeper, port -> true, 1000));
+        assertEquals(EngineProcess.Start.NOT_STARTED, engine.start(sleeper, port -> true, 1000));
         assertEquals(1, launches.get());
     }
 
     @Test
     public void aStartWaitingBehindAnotherStartsNothingOnceClosed() throws Exception {
         EngineProcess engine = new EngineProcess();
-        AtomicReference<Boolean> first = new AtomicReference<>();
-        AtomicReference<Boolean> second = new AtomicReference<>();
+        AtomicReference<EngineProcess.Start> first = new AtomicReference<>();
+        AtomicReference<EngineProcess.Start> second = new AtomicReference<>();
         Thread one = startInBackground(engine, first);
         waitUntilLaunched(engine);
         Thread two = startInBackground(engine, second);
@@ -116,18 +117,18 @@ public class EngineProcessTest {
         engine.close();
         one.join(3000);
         two.join(3000);
-        assertEquals(Boolean.FALSE, first.get());
-        assertEquals(Boolean.FALSE, second.get());
+        assertEquals(EngineProcess.Start.NOT_STARTED, first.get());
+        assertEquals(EngineProcess.Start.NOT_STARTED, second.get());
         assertEquals(1, launches.get());
     }
 
     @Test
     public void aReadyEngineIsStartedOnceAndStopsCleanly() throws Exception {
         EngineProcess engine = new EngineProcess();
-        assertTrue(engine.start(sleeper, port -> true, 5000));
+        assertEquals(EngineProcess.Start.READY, engine.start(sleeper, port -> true, 5000));
         assertTrue(engine.running());
         assertTrue(engine.port() > 0);
-        assertTrue(engine.start(sleeper, port -> true, 5000));
+        assertEquals(EngineProcess.Start.READY, engine.start(sleeper, port -> true, 5000));
         assertEquals(1, launches.get());
 
         Process process = last();
@@ -137,7 +138,7 @@ public class EngineProcessTest {
         assertTrue(process.waitFor(3, TimeUnit.SECONDS));
 
         // stop() is not close(): the engine can start again (after a model change, for example).
-        assertTrue(engine.start(sleeper, port -> true, 5000));
+        assertEquals(EngineProcess.Start.READY, engine.start(sleeper, port -> true, 5000));
         assertEquals(2, launches.get());
     }
 
@@ -145,7 +146,7 @@ public class EngineProcessTest {
     public void anEngineThatEndsAtOnceIsAFailedStart() throws Exception {
         EngineProcess engine = new EngineProcess();
         long begin = System.currentTimeMillis();
-        assertFalse(engine.start(port -> new ProcessBuilder("true").start(), neverReady, 60_000));
+        assertEquals(EngineProcess.Start.FAILED, engine.start(port -> new ProcessBuilder("true").start(), neverReady, 60_000));
         assertTrue(System.currentTimeMillis() - begin < 5000);
         assertFalse(engine.running());
     }
@@ -153,15 +154,48 @@ public class EngineProcessTest {
     @Test
     public void nothingToStartIsNotAnEngine() throws Exception {
         EngineProcess engine = new EngineProcess();
-        assertFalse(engine.start(port -> null, neverReady, 60_000));
+        assertEquals(EngineProcess.Start.NOT_STARTED, engine.start(port -> null, neverReady, 60_000));
         assertFalse(engine.running());
     }
 
     @Test
     public void anEngineNotAnsweringInTimeIsEnded() throws Exception {
         EngineProcess engine = new EngineProcess();
-        assertFalse(engine.start(sleeper, neverReady, 700));
+        assertEquals(EngineProcess.Start.FAILED, engine.start(sleeper, neverReady, 700));
         assertTrue(last().waitFor(3, TimeUnit.SECONDS));
         assertFalse(engine.running());
+    }
+
+    @Test
+    public void aStopWhileTheEngineIsBeingLaunchedEndsIt() throws Exception {
+        // The launch is held until stop() has run: the stop finds no engine yet, and the start
+        // must see it afterwards and end what it launched (third review, 12/12).
+        EngineProcess engine = new EngineProcess();
+        CountDownLatch launching = new CountDownLatch(1);
+        CountDownLatch stopped = new CountDownLatch(1);
+        AtomicReference<EngineProcess.Start> result = new AtomicReference<>();
+        Thread start = new Thread(() -> {
+            try {
+                result.set(engine.start(port -> {
+                    launching.countDown();
+                    stopped.await();
+                    return sleeper.launch(port);
+                }, port -> true, 60_000));
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+        start.start();
+        assertTrue(launching.await(5, TimeUnit.SECONDS));
+        engine.stop();
+        stopped.countDown();
+        start.join(3000);
+
+        assertEquals(EngineProcess.Start.NOT_STARTED, result.get());
+        assertTrue("the launched engine was left running", last().waitFor(3, TimeUnit.SECONDS));
+        assertFalse(engine.running());
+        assertEquals(0, engine.port());
+        // A later start works as usual.
+        assertEquals(EngineProcess.Start.READY, engine.start(sleeper, port -> true, 5000));
     }
 }

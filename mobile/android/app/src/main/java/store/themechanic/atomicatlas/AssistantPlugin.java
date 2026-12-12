@@ -211,7 +211,10 @@ public class AssistantPlugin extends Plugin {
         // Nothing installed is not an error of the engine.
         if (!engine.running() && (installedModel() == null || !serverBinary().exists())) return false;
         try {
-            if (engine.start(this::launchServer, AssistantPlugin::answers, 180000)) return true;
+            EngineProcess.Start result = engine.start(this::launchServer, AssistantPlugin::answers, 180000);
+            if (result == EngineProcess.Start.READY) return true;
+            // Stopped on purpose (Remove, a new model, the screen going): no error to show.
+            if (result == EngineProcess.Start.NOT_STARTED) return false;
         } catch (Exception e) {
             lastError = e.getMessage();
         }
