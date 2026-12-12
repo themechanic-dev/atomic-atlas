@@ -33,6 +33,14 @@ public class MainActivity extends BridgeActivity {
     static volatile boolean recreated = false;
     /** Whether this screen's page has asked (SessionPlugin), or the screen it replaces had. */
     private volatile boolean pageAsked = false;
+    /**
+     * Set when the page given the setup back stopped soon after: the screen recreate() starts
+     * next begins empty. The saved state alone does not carry this: a screen already in the
+     * background is not asked to save its state again before it is recreated, so Android hands
+     * the next screen the state saved when the app went to the background, in which the page
+     * had asked (found by the second review, 12/12).
+     */
+    private static volatile boolean startEmptyNext = false;
 
     /** Called by SessionPlugin when the page asks at start-up; `restored`: what it was told. */
     void markPageAsked(boolean restored) {
@@ -53,7 +61,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AssistantPlugin.class);
         registerPlugin(PopulationPlugin.class);
         registerPlugin(SessionPlugin.class);
-        recreated = savedInstanceState != null && savedInstanceState.getBoolean(PAGE_ASKED, false);
+        recreated = !startEmptyNext && savedInstanceState != null && savedInstanceState.getBoolean(PAGE_ASKED, false);
+        startEmptyNext = false;
         pageAsked = recreated;
         super.onCreate(savedInstanceState);
         // If the system stops the page's renderer (for example to free memory while the
@@ -77,8 +86,12 @@ public class MainActivity extends BridgeActivity {
                 if (!diedSoonAfterRestore && lastRecovery != 0 && now - lastRecovery < 30_000) return false;
                 lastRecovery = now;
                 restoredAt = 0;
-                // Saved with the screen's state below: false makes the next page start empty.
-                if (diedSoonAfterRestore) pageAsked = false;
+                // The next page starts empty: startEmptyNext for a screen in the background (its
+                // state is not saved again), pageAsked for the state saved now in the foreground.
+                if (diedSoonAfterRestore) {
+                    pageAsked = false;
+                    startEmptyNext = true;
+                }
                 // Android calls this only from 8 on; the check keeps the build honest for Android 7.
                 boolean crashed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && detail.didCrash();
                 Log.w("AtomicAtlas", "The page renderer stopped (crash: " + crashed + "); starting the page again"
