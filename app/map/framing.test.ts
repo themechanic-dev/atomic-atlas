@@ -23,6 +23,13 @@ describe('framing when the simulator in front changes', () => {
     }
   });
 
+  it('frames a detonation whose result came in while another simulator was in front, on the way back', () => {
+    expect(framesDetonationOnSwitch('missiles', 'detonation', false, true)).toBe(true);
+    expect(framesDetonationOnSwitch('accident', 'detonation', false, true)).toBe(true);
+    expect(framesDetonationOnSwitch('detonation', 'missiles', false, true)).toBe(false);
+    expect(framesDetonationOnSwitch('detonation', 'detonation', false, true)).toBe(false);
+  });
+
   it('does nothing when the simulator in front stays the same', () => {
     expect(framesDetonationOnSwitch('detonation', 'detonation', true)).toBe(false);
     expect(framesDetonationOnSwitch('accident', 'accident', true)).toBe(false);

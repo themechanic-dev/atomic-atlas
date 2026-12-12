@@ -9,8 +9,10 @@ import type { Mode } from '../state/ui';
  * Only then (`plumeMovedView`): passing through the accident simulator without a plume leaves
  * the view, and the user's zoom, as it was. The missiles have a globe of their own, so the map
  * is still where it was when they hand over (and the detonation a missile ends in is framed
- * when it arrives).
+ * when it arrives). A detonation whose result came in while another simulator was in front
+ * (`unframedResult`: it is framed only in the detonation simulator) is framed on the way back.
  */
-export function framesDetonationOnSwitch(before: Mode, now: Mode, plumeMovedView: boolean): boolean {
-  return before === 'accident' && now === 'detonation' && plumeMovedView;
+export function framesDetonationOnSwitch(before: Mode, now: Mode, plumeMovedView: boolean, unframedResult = false): boolean {
+  if (now !== 'detonation' || before === 'detonation') return false;
+  return unframedResult || (before === 'accident' && plumeMovedView);
 }

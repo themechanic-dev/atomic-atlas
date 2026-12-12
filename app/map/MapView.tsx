@@ -1008,6 +1008,8 @@ export function MapView() {
     let shownMode = untracked(() => mode.value);
     /** The accident simulator framed its plume since it last came to the front (see framing.ts). */
     let plumeMovedView = false;
+    /** A detonation's result came in while another simulator was in front, so it was not framed. */
+    let detonationUnframed = false;
     const disposers = [
       // Water: wave rings, flooded land, the way of the water from a failed dam.
       effect(() => {
@@ -1148,12 +1150,17 @@ export function MapView() {
       }),
       // A new detonation brings everything it draws into view, in the detonation simulator only:
       // a result put back at start-up (state/session) while the accident simulator is in front
-      // must not pull the view away from the plume. Every other way to a result opens it first.
+      // must not pull the view away from the plume; it is framed when the detonation simulator
+      // comes to the front (framing.ts). Every other way to a result opens it first.
       effect(() => {
         const current = detonation.value;
         if (!current) return;
         popup?.remove();
-        if (untracked(() => mode.value) !== 'detonation') return;
+        if (untracked(() => mode.value) !== 'detonation') {
+          detonationUnframed = true;
+          return;
+        }
+        detonationUnframed = false;
         untracked(() => fitDetonation(current, false, 1600));
       }),
       // Coming back from the accident simulator, whose plume took the view: the detonation
@@ -1164,8 +1171,10 @@ export function MapView() {
         shownMode = now;
         const current = untracked(() => detonation.value);
         const moved = plumeMovedView;
+        const unframed = detonationUnframed;
         if (before === 'accident') plumeMovedView = false;
-        if (current && framesDetonationOnSwitch(before, now, moved)) untracked(() => fitDetonation(current, false, 1600));
+        if (now === 'detonation') detonationUnframed = false;
+        if (current && framesDetonationOnSwitch(before, now, moved, unframed)) untracked(() => fitDetonation(current, false, 1600));
       }),
       // At the end of the playback the rest of the fallout unfolds: the view widens with it,
       // and narrows back to the rings when the playback goes back in time.
