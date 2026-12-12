@@ -104,6 +104,26 @@ describe('a cleared conversation', () => {
     expect(ui.assistantQuestion.value).toBeNull();
   });
 
+  it('drops a waiting question as soon as Remove starts, before it is done', async () => {
+    const a = await import('./assistant');
+    const ui = await import('./ui');
+    const original = fakeShell.remove;
+    let finish: (status: { installed: boolean }) => void = () => undefined;
+    fakeShell.remove = () =>
+      new Promise<{ installed: boolean }>((resolve) => {
+        finish = resolve;
+      });
+    try {
+      ui.assistantQuestion.value = 'Ask about the blast wave';
+      const removing = a.removeAssistant();
+      expect(ui.assistantQuestion.value).toBeNull();
+      finish({ installed: false });
+      await removing;
+    } finally {
+      fakeShell.remove = original;
+    }
+  });
+
   it('still shows the error of a question in the conversation on screen', async () => {
     const a = await import('./assistant');
     const asking = a.ask('What does 1 kt mean?');

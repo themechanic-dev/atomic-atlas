@@ -96,6 +96,9 @@ export async function downloadAssistant(size: 'small' | 'large'): Promise<void> 
 }
 
 export async function removeAssistant(): Promise<void> {
+  // Dropped before Remove is under way: on Android the answer being written fails first, and a
+  // waiting question would otherwise be sent to an engine that is being removed (third review, 12/12).
+  assistantQuestion.value = null;
   const s = shell();
   if (s) assistantStatus.value = await s.remove();
   clearConversation();

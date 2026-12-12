@@ -195,13 +195,18 @@ interface DialogProps {
 
 export function Dialog({ title, onClose, children, wide, testId, footer }: DialogProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // The dialog takes the focus once, when it opens. Callers pass a new onClose on every render,
+  // and the focus moved back to the dialog each time: what was being typed in a box was lost
+  // (third review, 12/12). Escape calls the latest one.
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     ref.current?.focus();
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         event.stopPropagation();
-        onClose();
+        close.current();
       }
     };
     document.addEventListener('keydown', onKey);
@@ -209,7 +214,7 @@ export function Dialog({ title, onClose, children, wide, testId, footer }: Dialo
       document.removeEventListener('keydown', onKey);
       previous?.focus?.();
     };
-  }, [onClose]);
+  }, []);
   return (
     <div class="dialog-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()} data-testid={testId ? `${testId}-backdrop` : undefined}>
       <div class={`dialog${wide ? ' dialog-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref} data-testid={testId}>

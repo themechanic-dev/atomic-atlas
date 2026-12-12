@@ -39,7 +39,8 @@ export function AssistantDialog({ onClose }: { onClose: () => void }) {
   const pending = assistantQuestion.value;
   const busy = thinking.value;
   useEffect(() => {
-    if (!pending || !status?.installed || thinking.value) return;
+    // Read again here too: New conversation or Remove may have dropped it since the frame was drawn.
+    if (!pending || assistantQuestion.value !== pending || !status?.installed || thinking.value) return;
     assistantQuestion.value = null;
     void ask(pending);
   }, [pending, status?.installed, busy]);
