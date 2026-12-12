@@ -7,6 +7,7 @@ import { extname, join, normalize, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import { assistantStatus, chat, installAssistant, removeAssistant, startAssistant, stopAssistant, stopLeftoverAssistant } from './assistant';
 import { installVoice, removeVoice, stopSpeaking, synthesize, voiceStatus } from './voice';
+import { PageRetries } from './pageRetry';
 import { fetchPopulationTile, readPopulationTile, removePopulationTile } from './population';
 
 const APP_SCHEME = 'app';
@@ -240,19 +241,21 @@ function createWindow(): void {
     if (mainWindow === win) mainWindow = null;
   });
 
-  // If the page's process dies (seen once on the first start in a Windows VM whose display
-  // driver had just been reset), the window would stay empty: load the page again, at most
-  // twice a minute, so a page that keeps failing does not loop.
-  let reloads: number[] = [];
+  // If the page's process dies (seen on first starts in a Windows VM whose display driver was
+  // resetting), the window would stay empty: load the page again. The first tries are quick;
+  // if it keeps dying the tries space out (2 s, 10 s, 30 s, then once a minute) but never
+  // stop, so the window comes back once the graphics settle instead of staying black.
+  const pageRetries = new PageRetries();
+  let retry: ReturnType<typeof setTimeout> | undefined;
   win.webContents.on('render-process-gone', (_event, details) => {
     console.error('page process gone', details.reason, details.exitCode);
     if (details.reason === 'clean-exit' || win.isDestroyed()) return;
-    const now = Date.now();
-    reloads = reloads.filter((t) => now - t < 60_000);
-    if (reloads.length >= 2) return;
-    reloads.push(now);
-    win.webContents.reload();
+    clearTimeout(retry);
+    retry = setTimeout(() => {
+      if (!win.isDestroyed()) win.webContents.reload();
+    }, pageRetries.next(Date.now()));
   });
+  win.on('closed', () => clearTimeout(retry));
 
   // Links to sources and references open in the system browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
