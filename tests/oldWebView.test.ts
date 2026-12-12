@@ -67,4 +67,32 @@ describe('color-mix() on a WebView older than 111', () => {
     // Inside the block, only colours an old WebView knows.
     expect(fallback.slice(fallback.indexOf('{'))).not.toContain('color-mix(');
   });
+
+  it('keeps the look of the variants of the rules it changes', () => {
+    // The block's .swatch comes after .swatch-fireball, so on an old WebView it won over the
+    // fireball's own background (second review, 12/12): a variant that sets a property the
+    // block changes is set again after it, inside the block.
+    const names = (body: string) =>
+      body.split(';').map((declaration) => declaration.split(':')[0]?.trim() ?? '').filter(Boolean);
+    const block = [...fallback.slice(fallback.indexOf('{') + 1).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((match) => ({
+      selectors: (match[1] ?? '').split(',').map((part) => part.trim()),
+      body: match[2] ?? '',
+    }));
+    let variants = 0;
+    block.forEach((changed, at) => {
+      const changes = names(changed.body);
+      for (const selector of changed.selectors) {
+        for (const rule of rules) {
+          for (const variant of rule.selectors) {
+            if (!variant.startsWith(selector + '-')) continue;
+            if (!names(rule.body).some((name) => changes.includes(name))) continue;
+            variants++;
+            const again = block.findIndex((later) => later.selectors.includes(variant));
+            expect(again, variant).toBeGreaterThan(at);
+          }
+        }
+      }
+    });
+    expect(variants).toBeGreaterThan(0);
+  });
 });

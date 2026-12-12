@@ -2051,6 +2051,12 @@ p {
     background-clip: content-box;
   }
 
+  /* The fireball's stays a full disc, as everywhere else. */
+  .swatch-fireball {
+    padding: 0;
+    background-clip: border-box;
+  }
+
   .mini-table td {
     border-bottom: 1px solid var(--border);
   }

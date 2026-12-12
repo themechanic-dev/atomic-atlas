@@ -41,6 +41,10 @@ public class MainActivity extends BridgeActivity {
      * had asked (found by the second review, 12/12).
      */
     private static volatile boolean startEmptyNext = false;
+    /** Between onStart and onStop: the screen is in front (it may be paused under a dialog). */
+    private boolean inFront = false;
+    /** Set when the page stopped while the screen was in the background: it starts again in onStart. */
+    private boolean restartOnStart = false;
 
     /** Called by SessionPlugin when the page asks at start-up; `restored`: what it was told. */
     void markPageAsked(boolean restored) {
@@ -70,7 +74,8 @@ public class MainActivity extends BridgeActivity {
         // instead of the whole app closing, and it puts back what the user had set up.
         // If the page that was given the setup back stops again within RESTORE_SETTLE_MS,
         // the next one starts empty instead (the setup may be what stops it). A second stop
-        // soon after an empty start is left to crash, so a fault at start cannot loop.
+        // soon after an empty start is left to crash, so a fault at start cannot loop. A page
+        // that stops while the app is in the background starts again when it comes back.
         bridge.addWebViewListener(new WebViewListener() {
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
@@ -81,19 +86,30 @@ public class MainActivity extends BridgeActivity {
                     destroyWebView(view);
                     return true;
                 }
+                // Android calls this only from 8 on; the check keeps the build honest for Android 7.
+                boolean crashed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && detail.didCrash();
+                // In the background the page starts again only when the app comes back to the
+                // front. A new page there only took memory while the system was short of it, and
+                // when the system stopped it again within a minute that counted as a fault of the
+                // setup, so the user came back to an empty map (second review, 12/12).
+                if (!inFront) {
+                    destroyWebView(view);
+                    restartOnStart = true;
+                    Log.w("AtomicAtlas", "The page renderer stopped in the background (crash: " + crashed
+                        + "); the page starts again when the app comes back to the front.");
+                    return true;
+                }
                 long now = SystemClock.elapsedRealtime();
                 boolean diedSoonAfterRestore = restoredAt != 0 && now - restoredAt < RESTORE_SETTLE_MS;
                 if (!diedSoonAfterRestore && lastRecovery != 0 && now - lastRecovery < 30_000) return false;
                 lastRecovery = now;
                 restoredAt = 0;
-                // The next page starts empty: startEmptyNext for a screen in the background (its
-                // state is not saved again), pageAsked for the state saved now in the foreground.
+                // The next page starts empty: pageAsked for the state saved now, startEmptyNext in
+                // case the screen goes to the background before recreate() reaches it.
                 if (diedSoonAfterRestore) {
                     pageAsked = false;
                     startEmptyNext = true;
                 }
-                // Android calls this only from 8 on; the check keeps the build honest for Android 7.
-                boolean crashed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && detail.didCrash();
                 Log.w("AtomicAtlas", "The page renderer stopped (crash: " + crashed + "); starting the page again"
                     + (diedSoonAfterRestore ? ", empty (it stopped soon after its setup was put back)." : "."));
                 recreate();
@@ -119,6 +135,23 @@ public class MainActivity extends BridgeActivity {
                     });
             }
         });
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        inFront = true;
+        if (restartOnStart) {
+            restartOnStart = false;
+            Log.i("AtomicAtlas", "Starting the page again now that the app is in front.");
+            recreate();
+        }
+    }
+
+    @Override
+    public void onStop() {
+        inFront = false;
+        super.onStop();
     }
 
     @Override
