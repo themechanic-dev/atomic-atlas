@@ -42,6 +42,7 @@ import {
   falloutReachM,
   inwardAnchor,
   ringLabelAnchor,
+  ringLabelVertical,
   RING_LABEL_MAX_WIDTH_EM,
   RING_LABEL_SIZE_PX,
   resultBounds,
@@ -335,7 +336,8 @@ function addOverlays(map: MapLibreMap): void {
       'text-size': RING_LABEL_SIZE_PX,
       // Reading outwards from the ring, on whichever side of ground zero the label sits.
       'text-anchor': ['get', 'anchor'],
-      'text-offset': ['case', ['==', ['get', 'anchor'], 'right'], ['literal', [-0.5, 0]], ['literal', [0.5, 0]]],
+      // Half an em away from the point, on the side the text reads (also 'top-right', 'bottom-right').
+      'text-offset': ['match', ['get', 'anchor'], ['right', 'top-right', 'bottom-right'], ['literal', [-0.5, 0]], ['literal', [0.5, 0]]],
       'text-allow-overlap': false,
       'text-max-width': RING_LABEL_MAX_WIDTH_EM,
     },
@@ -604,21 +606,31 @@ let cloudPathData: FeatureCollection<Polygon | Point> | null = null;
 /** What the ring labels' layer holds now: kept so that moving the map can turn them to fit. */
 let ringLabelData: FeatureCollection<Point> | null = null;
 
-/** Turns each ring label to read the way that keeps its text on screen (see ringLabelAnchor). True if one changed. */
+/**
+ * Turns each ring label to read the way that keeps its text on screen (see ringLabelAnchor),
+ * and hangs it below or above its point near the top or bottom (ringLabelVertical). True if one changed.
+ */
 function fitRingLabels(map: MapLibreMap, data: FeatureCollection<Point>): boolean {
   const current = detonation.value;
   if (!current) return false;
-  const width = map.getContainer().clientWidth;
-  if (!(width > 0)) return false;
+  const { clientWidth: width, clientHeight: height } = map.getContainer();
+  if (!(width > 0) || !(height > 0)) return false;
   // The panel's side of the map (its padding, panelInsets): a label there would be hidden.
-  const left = Math.min(Math.max(map.getPadding().left ?? 0, 0), width);
+  const padding = map.getPadding();
+  const left = Math.min(Math.max(padding.left ?? 0, 0), width);
+  const top = Math.min(Math.max(padding.top ?? 0, 0), height);
+  const bottom = Math.max(height - Math.max(padding.bottom ?? 0, 0), top);
   const centreX = map.project([current.at.lng, current.at.lat]).x;
   let changed = false;
   for (const feature of data.features) {
     const props = feature.properties;
     if (!props) continue;
     const [lng, lat] = feature.geometry.coordinates as [number, number];
-    const anchor = ringLabelAnchor(map.project([lng, lat]).x, centreX, String(props.label ?? ''), width, left);
+    const point = map.project([lng, lat]);
+    const text = String(props.label ?? '');
+    const side = ringLabelAnchor(point.x, centreX, text, width, left);
+    const vertical = ringLabelVertical(point.y, text, top, bottom);
+    const anchor = vertical ? `${vertical}-${side}` : side;
     if (props.anchor !== anchor) {
       props.anchor = anchor;
       changed = true;

@@ -278,6 +278,18 @@ interface LineBreak {
  * “Εγκαύματα 1ου βαθμού · 3,56 km” is two lines, about 98 px, not one of 175.
  */
 export function ringLabelWidthPx(text: string): number {
+  return ringLabelLayout(text).widthPx;
+}
+
+/** MapLibre's line height for wrapped text (`text-line-height`, 1.2 em by default). */
+const RING_LABEL_LINE_PX = 1.2 * RING_LABEL_SIZE_PX;
+
+/** How tall a ring label is drawn, in pixels: its lines once wrapped as ringLabelWidthPx wraps them. */
+export function ringLabelHeightPx(text: string): number {
+  return ringLabelLayout(text).lines * RING_LABEL_LINE_PX;
+}
+
+function ringLabelLayout(text: string): { widthPx: number; lines: number } {
   const chars = Array.from(text);
   const codes = chars.map((c) => c.codePointAt(0)!);
   const advances = codes.map(advanceOf);
@@ -337,7 +349,7 @@ export function ringLabelWidthPx(text: string): number {
     widest = Math.max(widest, width);
     start = end;
   }
-  return (widest * RING_LABEL_SIZE_PX) / ONE_EM;
+  return { widthPx: (widest * RING_LABEL_SIZE_PX) / ONE_EM, lines: Math.max(1, breaks.length) };
 }
 
 /**
@@ -364,6 +376,20 @@ export function ringLabelAnchor(
   if (outwards === 'left' ? fitsRight : fitsLeft) return outwards;
   if (outwards === 'left' ? fitsLeft : fitsRight) return outwards === 'left' ? 'right' : 'left';
   return widthPx - x >= x - leftPx ? 'left' : 'right';
+}
+
+/**
+ * Whether a ring's label hangs below or sits above its point instead of being centred on it,
+ * given where the point is (`y`) and where the free part of the map starts and ends, in pixels
+ * (a phone's panel covers the bottom of the map). A label centred on a point near the top or
+ * bottom of the screen ran half off it once the map was zoomed in (its first line of two under
+ * the top bar, 12/12). 'top' puts the text below the point, 'bottom' above it; null: centred.
+ */
+export function ringLabelVertical(y: number, text: string, topPx: number, bottomPx: number, marginPx = 6): 'top' | 'bottom' | null {
+  const height = ringLabelHeightPx(text);
+  if (y - height / 2 - marginPx < topPx) return y + height + marginPx <= bottomPx ? 'top' : null;
+  if (y + height / 2 + marginPx > bottomPx) return y - height - marginPx >= topPx ? 'bottom' : null;
+  return null;
 }
 
 /**

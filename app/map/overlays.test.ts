@@ -3,7 +3,15 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import type { Point } from 'geojson';
 import { describe, expect, it } from 'vitest';
-import { cloudPathFeatures, inwardAnchor, ringLabelAnchor, ringLabelFeatures, ringLabelWidthPx } from './overlays';
+import {
+  cloudPathFeatures,
+  inwardAnchor,
+  ringLabelAnchor,
+  ringLabelFeatures,
+  ringLabelHeightPx,
+  ringLabelVertical,
+  ringLabelWidthPx,
+} from './overlays';
 
 const AT = { lng: 30, lat: 25 };
 const ring = (id: string, radiusM: number): EffectRing => ({ id, radiusM }) as unknown as EffectRing;
@@ -141,6 +149,47 @@ describe('which way a ring label reads on screen', () => {
     // ground zero while its width was taken as one 175 px line.
     expect(ringLabelAnchor(130, 206, 'Εγκαύματα 1ου βαθμού · 3,56 km', 411)).toBe('right');
     expect(ringLabelAnchor(282, 206, 'Εγκαύματα 1ου βαθμού · 3,56 km', 411)).toBe('left');
+  });
+});
+
+describe('whether a ring label hangs below or sits above its point', () => {
+  const greek = 'Εγκαύματα 1ου βαθμού · 4,1 km';
+  const english = '3rd-degree burns · 2.47 km';
+
+  it('measures a label as tall as its lines (1.2 em each)', () => {
+    expect(ringLabelHeightPx(english)).toBeCloseTo(15, 5);
+    expect(ringLabelHeightPx(greek)).toBeCloseTo(30, 5);
+  });
+
+  it('hangs below a point at the top of the map, so its first line is not under the top bar (12/12)', () => {
+    // 1600×900 window zoomed in on Nagasaki: the 1st-degree burns label's point 8 px from the top.
+    expect(ringLabelVertical(8, greek, 0, 900)).toBe('top');
+    expect(ringLabelVertical(450, greek, 0, 900)).toBeNull();
+    expect(ringLabelVertical(895, greek, 0, 900)).toBe('bottom');
+  });
+
+  it('keeps clear of the panel over the bottom of a phone’s map', () => {
+    // 390×844 phone, the panel over the bottom 46 % (388 px): the map is free down to 456 px.
+    expect(ringLabelVertical(450, greek, 0, 456)).toBe('bottom');
+    expect(ringLabelVertical(300, greek, 0, 456)).toBeNull();
+  });
+
+  it('never puts a label whose point is on the free map partly off it, where it fits', () => {
+    for (const text of [greek, english]) {
+      const h = ringLabelHeightPx(text);
+      for (const [top, bottom] of [[0, 900], [0, 456], [0, 844], [0, 40]] as const) {
+        for (let y = top; y <= bottom; y += 1) {
+          const v = ringLabelVertical(y, text, top, bottom);
+          const box = v === 'top' ? [y, y + h] : v === 'bottom' ? [y - h, y] : [y - h / 2, y + h / 2];
+          const fitsCentred = y - h / 2 - 6 >= top && y + h / 2 + 6 <= bottom;
+          if (v !== null || fitsCentred) {
+            expect(box[0]).toBeGreaterThanOrEqual(top);
+            expect(box[1]).toBeLessThanOrEqual(bottom);
+          }
+          if (fitsCentred) expect(v).toBeNull();
+        }
+      }
+    }
   });
 });
 
