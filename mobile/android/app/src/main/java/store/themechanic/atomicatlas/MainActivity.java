@@ -4,6 +4,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.util.Log;
+import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
@@ -63,6 +65,13 @@ public class MainActivity extends BridgeActivity {
         bridge.addWebViewListener(new WebViewListener() {
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                // A WebView of a screen already replaced (see onDestroy): no page of the user's
+                // is in it, so nothing starts again; it only has to go. Left unhandled, Android
+                // closed the whole app on the next stop after a restore (12/12).
+                if (isDestroyed() || bridge == null || view != bridge.getWebView()) {
+                    destroyWebView(view);
+                    return true;
+                }
                 long now = SystemClock.elapsedRealtime();
                 boolean diedSoonAfterRestore = restoredAt != 0 && now - restoredAt < RESTORE_SETTLE_MS;
                 if (!diedSoonAfterRestore && lastRecovery != 0 && now - lastRecovery < 30_000) return false;
@@ -97,5 +106,23 @@ public class MainActivity extends BridgeActivity {
                     });
             }
         });
+    }
+
+    @Override
+    public void onDestroy() {
+        WebView view = bridge == null ? null : bridge.getWebView();
+        super.onDestroy();
+        // recreate() keeps the screen's window, and then Capacitor never destroys this screen's
+        // WebView (it does so only when the window goes): it stayed alive next to the new
+        // screen's, on the same renderer (measured 12/12, Android 15: 2 WebViews after one
+        // restore), and when that renderer stopped Android closed the app.
+        destroyWebView(view);
+    }
+
+    private static void destroyWebView(WebView view) {
+        if (view == null) return;
+        ViewParent parent = view.getParent();
+        if (parent instanceof ViewGroup) ((ViewGroup) parent).removeView(view);
+        view.destroy();
     }
 }
