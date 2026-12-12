@@ -63,7 +63,8 @@ public class EngineProcessTest {
         }
     }
 
-    @Test
+    // A timeout: a start or stop that waits on the other fails the test instead of hanging the build.
+    @Test(timeout = 30_000)
     public void stopDuringALongStartDoesNotWaitForIt() throws Exception {
         EngineProcess engine = new EngineProcess();
         AtomicReference<EngineProcess.Start> result = new AtomicReference<>();
@@ -84,7 +85,7 @@ public class EngineProcessTest {
         assertFalse(engine.running());
     }
 
-    @Test
+    @Test(timeout = 30_000)
     public void closeDuringALongStartEndsItAndNoStartFollows() throws Exception {
         EngineProcess engine = new EngineProcess();
         AtomicReference<EngineProcess.Start> result = new AtomicReference<>();
@@ -104,7 +105,7 @@ public class EngineProcessTest {
         assertEquals(1, launches.get());
     }
 
-    @Test
+    @Test(timeout = 30_000)
     public void aStartWaitingBehindAnotherStartsNothingOnceClosed() throws Exception {
         EngineProcess engine = new EngineProcess();
         AtomicReference<EngineProcess.Start> first = new AtomicReference<>();
@@ -122,7 +123,7 @@ public class EngineProcessTest {
         assertEquals(1, launches.get());
     }
 
-    @Test
+    @Test(timeout = 30_000)
     public void aReadyEngineIsStartedOnceAndStopsCleanly() throws Exception {
         EngineProcess engine = new EngineProcess();
         assertEquals(EngineProcess.Start.READY, engine.start(sleeper, port -> true, 5000));
@@ -142,7 +143,7 @@ public class EngineProcessTest {
         assertEquals(2, launches.get());
     }
 
-    @Test
+    @Test(timeout = 30_000)
     public void anEngineThatEndsAtOnceIsAFailedStart() throws Exception {
         EngineProcess engine = new EngineProcess();
         long begin = System.currentTimeMillis();
@@ -151,14 +152,14 @@ public class EngineProcessTest {
         assertFalse(engine.running());
     }
 
-    @Test
+    @Test(timeout = 30_000)
     public void nothingToStartIsNotAnEngine() throws Exception {
         EngineProcess engine = new EngineProcess();
         assertEquals(EngineProcess.Start.NOT_STARTED, engine.start(port -> null, neverReady, 60_000));
         assertFalse(engine.running());
     }
 
-    @Test
+    @Test(timeout = 30_000)
     public void anEngineNotAnsweringInTimeIsEnded() throws Exception {
         EngineProcess engine = new EngineProcess();
         assertEquals(EngineProcess.Start.FAILED, engine.start(sleeper, neverReady, 700));
@@ -166,7 +167,7 @@ public class EngineProcessTest {
         assertFalse(engine.running());
     }
 
-    @Test
+    @Test(timeout = 30_000)
     public void aStopWhileTheEngineIsBeingLaunchedEndsIt() throws Exception {
         // The launch is held until stop() has run: the stop finds no engine yet, and the start
         // must see it afterwards and end what it launched (third review, 12/12).
@@ -197,5 +198,38 @@ public class EngineProcessTest {
         assertEquals(0, engine.port());
         // A later start works as usual.
         assertEquals(EngineProcess.Start.READY, engine.start(sleeper, port -> true, 5000));
+    }
+
+    @Test(timeout = 30_000)
+    public void anEngineThatEndedOnItsOwnIsStartedAgain() throws Exception {
+        // Android may end the big engine process when memory runs short. Before (12/12) the
+        // engine still counted as running, and every question failed until Remove.
+        EngineProcess engine = new EngineProcess();
+        assertEquals(EngineProcess.Start.READY, engine.start(sleeper, port -> true, 5000));
+        Process first = last();
+        first.destroyForcibly();
+        assertTrue(first.waitFor(3, TimeUnit.SECONDS));
+        assertFalse(engine.running());
+
+        assertEquals(EngineProcess.Start.READY, engine.start(sleeper, port -> true, 5000));
+        assertEquals(2, launches.get());
+        assertTrue(engine.running());
+        assertTrue(last().isAlive());
+    }
+
+    @Test(timeout = 30_000)
+    public void aFailureWhileWaitingEndsTheEngine() throws Exception {
+        EngineProcess engine = new EngineProcess();
+        try {
+            engine.start(sleeper, port -> {
+                throw new IllegalStateException("the check failed");
+            }, 5000);
+            throw new AssertionError("the failure was not passed on");
+        } catch (IllegalStateException expected) {
+            // passed on to the caller, as before
+        }
+        assertTrue("the engine was left running", last().waitFor(3, TimeUnit.SECONDS));
+        assertFalse(engine.running());
+        assertEquals(0, engine.port());
     }
 }

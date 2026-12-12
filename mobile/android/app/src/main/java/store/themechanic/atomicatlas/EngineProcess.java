@@ -51,9 +51,10 @@ final class EngineProcess {
     /** Set by close(): this engine never starts again (its screen is gone). */
     private volatile boolean closed = false;
 
-    /** True from the launch until a stop: the engine may still be loading. */
+    /** True from the launch until a stop or its end: the engine may still be loading. */
     boolean running() {
-        return current.get() != null;
+        Running running = current.get();
+        return running != null && alive(running.process);
     }
 
     int port() {
@@ -69,7 +70,13 @@ final class EngineProcess {
     Start start(Launcher launcher, Health health, long timeoutMs) throws Exception {
         synchronized (starting) {
             if (closed) return Start.NOT_STARTED;
-            if (running()) return Start.READY;
+            Running before = current.get();
+            if (before != null) {
+                if (alive(before.process)) return Start.READY;
+                // It ended on its own since it answered (Android ends big processes when memory
+                // runs short): it is started again, instead of every question failing until Remove.
+                current.compareAndSet(before, null);
+            }
             int seen = stops.get();
             int chosen;
             try (ServerSocket probe = new ServerSocket(0)) {
@@ -87,20 +94,27 @@ final class EngineProcess {
                 current.compareAndSet(mine, null);
                 return Start.NOT_STARTED;
             }
-            long begin = System.currentTimeMillis();
-            while (System.currentTimeMillis() - begin < timeoutMs) {
-                // Taken by stop() meanwhile: it ended the process (ending it again is harmless).
-                if (current.get() != mine) {
-                    started.destroy();
-                    return Start.NOT_STARTED;
+            try {
+                long begin = System.currentTimeMillis();
+                while (System.currentTimeMillis() - begin < timeoutMs) {
+                    // Taken by stop() meanwhile: it ended the process (ending it again is harmless).
+                    if (current.get() != mine) {
+                        started.destroy();
+                        return Start.NOT_STARTED;
+                    }
+                    if (!alive(started)) break;
+                    if (health.ready(chosen)) {
+                        if (current.get() == mine) return Start.READY;
+                        started.destroy();
+                        return Start.NOT_STARTED;
+                    }
+                    Thread.sleep(500);
                 }
-                if (!alive(started)) break;
-                if (health.ready(chosen)) {
-                    if (current.get() == mine) return Start.READY;
-                    started.destroy();
-                    return Start.NOT_STARTED;
-                }
-                Thread.sleep(500);
+            } catch (Throwable e) {
+                // An engine still loading is not left behind by a failure of the wait itself.
+                started.destroy();
+                current.compareAndSet(mine, null);
+                throw e;
             }
             started.destroy();
             return current.compareAndSet(mine, null) ? Start.FAILED : Start.NOT_STARTED;

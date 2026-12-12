@@ -201,6 +201,8 @@ public class AssistantPlugin extends Plugin {
     @PluginMethod
     public void remove(PluginCall call) {
         stopServer();
+        // An error of the removed model's engine is not one of the next download.
+        lastError = null;
         File dir = modelsDir();
         File[] files = dir.listFiles();
         if (files != null) for (File f : files) f.delete();

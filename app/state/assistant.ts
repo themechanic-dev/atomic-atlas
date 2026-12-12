@@ -31,6 +31,8 @@ export const thinking = signal(false);
 export const partialAnswer = signal('');
 
 let history: ModelMessage[] = [];
+/** Counts cleared conversations: what comes back for a question asked before is dropped. */
+let conversationNumber = 0;
 
 type AssistantShell = NonNullable<NonNullable<Window['atomicAtlasShell']>['assistant']>;
 
@@ -99,8 +101,10 @@ export async function removeAssistant(): Promise<void> {
 }
 
 export function clearConversation(): void {
+  conversationNumber++;
   history = [];
   conversation.value = [];
+  partialAnswer.value = '';
 }
 
 function systemPrompt(): string {
@@ -134,13 +138,19 @@ export async function ask(text: string): Promise<void> {
     return;
   }
   history.push({ role: 'user', content: question });
+  // New conversation or Remove while this question is answered: its answer, or its error, belongs
+  // to the conversation that was cleared, and is not shown in the new one (second review, 12/12).
+  const number = conversationNumber;
+  const cleared = (): boolean => number !== conversationNumber;
   // The question has the user's attention: what the voice was saying stops, and a simulation
   // the assistant runs is not summarised aloud; its answer is spoken instead.
   stopVoice();
   assistantAnswering.value = true;
   thinking.value = true;
   partialAnswer.value = '';
-  const offDelta = s.onDelta?.((text) => (partialAnswer.value += text));
+  const offDelta = s.onDelta?.((text) => {
+    if (!cleared()) partialAnswer.value += text;
+  });
   try {
     // The same calls two turns in a row mean the model is going round in circles: the next
     // turn is asked without tools, so it has to answer with what it already has.
@@ -151,6 +161,7 @@ export async function ask(text: string): Promise<void> {
         error?: string;
         choices?: Array<{ message?: ModelMessage }>;
       };
+      if (cleared()) return;
       if (response.error || !response.choices?.[0]?.message) throw new Error(response.error ?? 'no answer');
       const message = response.choices[0].message;
       const calls = distinctCalls(message.tool_calls ?? []);
@@ -169,6 +180,7 @@ export async function ask(text: string): Promise<void> {
           }
           conversation.value = [...conversation.value, { role: 'tool', text: t(`assistant.tool.${call.function.name}`) }];
           const result = await runTool(call.function.name, args);
+          if (cleared()) return;
           history.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result) });
         }
         continue;
@@ -181,11 +193,12 @@ export async function ask(text: string): Promise<void> {
     }
   } catch (error) {
     console.error('assistant failed', error);
+    if (cleared()) return;
     conversation.value = [...conversation.value, { role: 'error', text: t('assistant.error') }];
     void refreshAssistant();
   } finally {
     offDelta?.();
-    partialAnswer.value = '';
+    if (!cleared()) partialAnswer.value = '';
     thinking.value = false;
     assistantAnswering.value = false;
     // The server starts with the first question: show where it runs.
