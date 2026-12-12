@@ -342,20 +342,28 @@ export function ringLabelWidthPx(text: string): number {
 
 /**
  * Which way a ring's label reads on screen, given where its point is (`x`), where ground zero
- * is (`centreX`) and how wide the screen is, all in pixels. Outwards, away from ground zero, so
- * labels do not cover the rings inside; but where the text would then run off the edge of the
- * screen (the rings filling a portrait phone, a label near the left edge reading left), it
- * reads inwards, over the ring, instead. If it fits neither way, the side with more room.
- * 'left' puts the text to the right of its point, 'right' to the left of it.
+ * is (`centreX`) and how wide the screen is, all in pixels; `leftPx` is where the free part of
+ * the map starts (on a wide window the panel covers the map's left side). Outwards, away from
+ * ground zero, so labels do not cover the rings inside; but where the text would then run off
+ * the screen or under the panel (the rings filling a portrait phone, a label near the left
+ * edge reading left), it reads inwards, over the ring, instead. If it fits neither way, the
+ * side with more room. 'left' puts the text to the right of its point, 'right' to the left of it.
  */
-export function ringLabelAnchor(x: number, centreX: number, text: string, widthPx: number, marginPx = 6): 'left' | 'right' {
+export function ringLabelAnchor(
+  x: number,
+  centreX: number,
+  text: string,
+  widthPx: number,
+  leftPx = 0,
+  marginPx = 6,
+): 'left' | 'right' {
   const textPx = ringLabelWidthPx(text) + RING_LABEL_GAP_PX;
   const fitsRight = x + textPx + marginPx <= widthPx;
-  const fitsLeft = x - textPx - marginPx >= 0;
+  const fitsLeft = x - textPx - marginPx >= leftPx;
   const outwards = x >= centreX ? 'left' : 'right';
   if (outwards === 'left' ? fitsRight : fitsLeft) return outwards;
   if (outwards === 'left' ? fitsLeft : fitsRight) return outwards === 'left' ? 'right' : 'left';
-  return widthPx - x >= x ? 'left' : 'right';
+  return widthPx - x >= x - leftPx ? 'left' : 'right';
 }
 
 /**

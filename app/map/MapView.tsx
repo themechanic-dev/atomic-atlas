@@ -610,13 +610,15 @@ function fitRingLabels(map: MapLibreMap, data: FeatureCollection<Point>): boolea
   if (!current) return false;
   const width = map.getContainer().clientWidth;
   if (!(width > 0)) return false;
+  // The panel's side of the map (its padding, panelInsets): a label there would be hidden.
+  const left = Math.min(Math.max(map.getPadding().left ?? 0, 0), width);
   const centreX = map.project([current.at.lng, current.at.lat]).x;
   let changed = false;
   for (const feature of data.features) {
     const props = feature.properties;
     if (!props) continue;
     const [lng, lat] = feature.geometry.coordinates as [number, number];
-    const anchor = ringLabelAnchor(map.project([lng, lat]).x, centreX, String(props.label ?? ''), width);
+    const anchor = ringLabelAnchor(map.project([lng, lat]).x, centreX, String(props.label ?? ''), width, left);
     if (props.anchor !== anchor) {
       props.anchor = anchor;
       changed = true;

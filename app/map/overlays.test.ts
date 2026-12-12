@@ -94,6 +94,15 @@ describe('which way a ring label reads on screen', () => {
     expect(ringLabelAnchor(330, 195, label, 390)).toBe('right');
   });
 
+  it('keeps clear of the panel on a wide window: under it counts as off the screen (second eye, 12/12)', () => {
+    // 1600 px window, panel over the left 412 px, ground zero at 1000 px: a west label at
+    // 520 px reading left would end under the panel, so it reads inwards over its ring.
+    expect(ringLabelAnchor(520, 1000, label, 1600)).toBe('right');
+    expect(ringLabelAnchor(520, 1000, label, 1600, 412)).toBe('left');
+    // Far enough from the panel it still reads outwards.
+    expect(ringLabelAnchor(700, 1000, label, 1600, 412)).toBe('right');
+  });
+
   it('takes the side with more room when it fits neither way', () => {
     const long = 'x'.repeat(60);
     expect(ringLabelAnchor(40, 160, long, 320)).toBe('left');
