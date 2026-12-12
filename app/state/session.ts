@@ -1,9 +1,10 @@
-// What the user has set up, kept on the phone so it is still there when Android starts the
-// screen again: the system may stop the page while another app is in front (the Help page in
-// the browser, a message) or close the whole app in the background to free memory. Android
-// then recreates the screen, and the app's own plugin says so; only then is the last setup
-// put back. A fresh start (the app swiped away, or opened for the first time) starts empty,
-// and the desktop and the browser never save or restore anything here.
+// What the user has set up, kept so it is still there when the page has to start again.
+// Android: the system may stop the page while another app is in front (the Help page in the
+// browser, a message) or close the whole app in the background to free memory; it then
+// recreates the screen, and the app's own plugin says so. Desktop: the page's process may die
+// (a display driver resetting) and the app loads the page again, and says so. Only then is
+// the last setup put back. A fresh start (the app closed and opened again, or opened for the
+// first time) starts empty, and the browser never saves or restores anything here.
 
 import { batch, effect } from '@preact/signals';
 import { DEFAULT_DEFENCE, DEFENCE_PHASES, type DefenceSettings } from '@physics/defence/layers';
@@ -238,16 +239,25 @@ export function applySession(session: Session): void {
   if (session.detonation.detonated) void runDetonation();
 }
 
-// --- On the phone ----------------------------------------------------------------------
+// --- When the page starts again -------------------------------------------------------
 
-/** True when Android is starting the screen again rather than the user opening the app. */
-async function recreatedByAndroid(): Promise<boolean> {
-  try {
-    const answer = (await window.Capacitor!.nativePromise!('Session', 'restored')) as { restored?: boolean } | null;
-    return answer?.restored === true;
-  } catch {
-    return false;
+/**
+ * How to ask whether the page is starting again with a setup to put back: Android recreated
+ * the screen, or the desktop app loaded the page again after its process died. Null in the
+ * browser, where neither happens.
+ */
+function restartAsker(): (() => Promise<boolean>) | null {
+  const where = platform();
+  if (where === 'android' && typeof window.Capacitor?.nativePromise === 'function') {
+    return async () => {
+      const answer = (await window.Capacitor!.nativePromise!('Session', 'restored')) as { restored?: boolean } | null;
+      return answer?.restored === true;
+    };
   }
+  if (where === 'desktop' && typeof window.atomicAtlasShell?.pageRestored === 'function') {
+    return async () => (await window.atomicAtlasShell!.pageRestored!()) === true;
+  }
+  return null;
 }
 
 function save(): void {
@@ -259,12 +269,20 @@ function save(): void {
 }
 
 /**
- * On Android: puts back the last setup if Android recreated the screen, then keeps the
- * setup saved as it changes and whenever the app goes to the background. Call once at start-up.
+ * In the apps: puts back the last setup if the page is starting again (see above), then keeps
+ * the setup saved as it changes and whenever the app goes to the background. Call once at
+ * start-up.
  */
 export async function initSession(): Promise<void> {
-  if (platform() !== 'android' || typeof window.Capacitor?.nativePromise !== 'function') return;
-  if (await recreatedByAndroid()) {
+  const asker = restartAsker();
+  if (!asker) return;
+  let restarted = false;
+  try {
+    restarted = await asker();
+  } catch {
+    restarted = false;
+  }
+  if (restarted) {
     let stored: string | null = null;
     try {
       stored = localStorage.getItem(STORAGE_KEY);

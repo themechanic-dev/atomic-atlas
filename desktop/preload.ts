@@ -9,6 +9,7 @@ const api = {
   openExternal: (url: string): Promise<void> => ipcRenderer.invoke('app:open-external', url),
   setTheme: (theme: 'dark' | 'light' | 'system'): Promise<void> => ipcRenderer.invoke('app:set-theme', theme),
   quit: (): Promise<void> => ipcRenderer.invoke('app:quit'),
+  pageRestored: (): Promise<boolean> => ipcRenderer.invoke('app:page-restored'),
   assistant: {
     status: (): Promise<unknown> => ipcRenderer.invoke('assistant:status'),
     install: (size: 'small' | 'large'): Promise<unknown> => ipcRenderer.invoke('assistant:install', size),

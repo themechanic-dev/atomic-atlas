@@ -1,4 +1,4 @@
-// Tests for the setup the phone keeps when Android starts the screen again (app/state/session.ts).
+// Tests for the setup the apps keep when the page has to start again (app/state/session.ts).
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -129,12 +129,59 @@ describe('the setup kept on the phone', () => {
     expect(session.accident).toEqual({ form: DEFAULT_ACCIDENT_FORM, site: null, ran: false });
   });
 
-  it('saves and restores nothing outside the Android app', async () => {
+  it('saves and restores nothing in the browser', async () => {
     const { initSession } = await import('../app/state/session');
-    // In tests there is no Capacitor bridge: the call returns at once and changes nothing.
+    // In tests there is no Capacitor bridge and no desktop shell: the call returns at once and changes nothing.
     groundZero.value = NAGASAKI;
     await initSession();
     expect(groundZero.value).toEqual(NAGASAKI);
     expect(mode.value).toBe('detonation');
+  });
+});
+
+describe('the setup kept by the desktop app', () => {
+  /** A desktop shell whose page was (or was not) loaded again after its process died. */
+  function desktop(reloadedAfterLoss: boolean, stored: string | null) {
+    const writes = new Map<string, string>();
+    vi.stubGlobal('window', { atomicAtlasShell: { kind: 'desktop', pageRestored: async () => reloadedAfterLoss } });
+    vi.stubGlobal('localStorage', { getItem: () => stored, setItem: (key: string, value: string) => writes.set(key, value) });
+    vi.stubGlobal('document', { visibilityState: 'visible', addEventListener: () => undefined });
+    return writes;
+  }
+
+  it('puts the setup back when the app loaded the page again after a loss (VM 300, 12/12)', async () => {
+    const { initSession } = await import('../app/state/session');
+    mode.value = 'accident';
+    accidentSite.value = NAGASAKI;
+    const stored = JSON.stringify(captureSession());
+    mode.value = 'detonation';
+    accidentSite.value = null;
+    desktop(true, stored);
+    try {
+      await initSession();
+      expect(mode.value).toBe('accident');
+      expect(accidentSite.value).toEqual(NAGASAKI);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('starts empty on an ordinary start, and keeps saving from then on', async () => {
+    vi.useFakeTimers();
+    const { initSession } = await import('../app/state/session');
+    mode.value = 'accident';
+    const stored = JSON.stringify(captureSession());
+    mode.value = 'detonation';
+    const writes = desktop(false, stored);
+    try {
+      await initSession();
+      expect(mode.value).toBe('detonation');
+      groundZero.value = NAGASAKI;
+      vi.advanceTimersByTime(450);
+      expect(parseSession(writes.get('atomic-atlas.session.v1') ?? null)?.detonation.groundZero).toEqual(NAGASAKI);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
   });
 });

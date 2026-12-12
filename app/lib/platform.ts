@@ -46,6 +46,8 @@ interface DesktopShell {
   openExternal(url: string): Promise<void>;
   setTheme(theme: 'dark' | 'light' | 'system'): Promise<void>;
   quit(): Promise<void>;
+  /** Present from version 1.8.6: true once when the page was loaded again after its process died. */
+  pageRestored?(): Promise<boolean>;
   /** Present from version 0.7: the local assistant (llama.cpp). */
   assistant?: {
     status(): Promise<AssistantStatus>;

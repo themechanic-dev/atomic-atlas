@@ -201,6 +201,9 @@ function findIcon(): string | undefined {
   return candidates.find((p) => existsSync(p));
 }
 
+/** Set when the page is loaded again after its process died; read (and cleared) by the page once. */
+let pageReloadedAfterLoss = false;
+
 function createWindow(): void {
   const state = loadWindowState();
   const win = new BrowserWindow({
@@ -252,7 +255,10 @@ function createWindow(): void {
     if (details.reason === 'clean-exit' || win.isDestroyed()) return;
     clearTimeout(retry);
     retry = setTimeout(() => {
-      if (!win.isDestroyed()) win.webContents.reload();
+      if (win.isDestroyed()) return;
+      // The new page puts the user's setup back (app/state/session.ts) instead of starting empty.
+      pageReloadedAfterLoss = true;
+      win.webContents.reload();
     }, pageRetries.next(Date.now()));
   });
   win.on('closed', () => clearTimeout(retry));
@@ -323,6 +329,11 @@ if (!app.requestSingleInstanceLock()) {
       if (theme === 'dark' || theme === 'light' || theme === 'system') nativeTheme.themeSource = theme;
     });
     ipcMain.handle('app:quit', () => app.quit());
+    ipcMain.handle('app:page-restored', () => {
+      const restored = pageReloadedAfterLoss;
+      pageReloadedAfterLoss = false;
+      return restored;
+    });
     ipcMain.handle('voice:status', () => voiceStatus());
     ipcMain.handle('voice:install', (event, part: unknown) => installVoice(event.sender, part === 'male' || part === 'male2' ? part : 'base'));
     ipcMain.handle('voice:remove', () => removeVoice());
