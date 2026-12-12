@@ -1106,11 +1106,14 @@ export function MapView() {
         scale = new maplibregl.ScaleControl({ unit, maxWidth: 140 });
         map.addControl(scale, 'bottom-right');
       }),
-      // A new detonation brings everything it draws into view.
+      // A new detonation brings everything it draws into view, in the detonation simulator only:
+      // a result put back at start-up (state/session) while the accident simulator is in front
+      // must not pull the view away from the plume. Every other way to a result opens it first.
       effect(() => {
         const current = detonation.value;
         if (!current) return;
         popup?.remove();
+        if (untracked(() => mode.value) !== 'detonation') return;
         untracked(() => fitDetonation(current, false, 1600));
       }),
       // At the end of the playback the rest of the fallout unfolds: the view widens with it,
