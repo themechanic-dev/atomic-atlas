@@ -220,8 +220,24 @@ export function cloudTrackFeatures(
   if (tip > 0) features.push({ type: 'Feature', properties: { part: 'done' }, geometry: { type: 'LineString', coordinates: line(0, tip) } });
   const head = [point(tip), point(tip - headM, 0.55 * headM), point(tip - 0.7 * headM), point(tip - headM, -0.55 * headM), point(tip)];
   features.push({ type: 'Feature', properties: { part: 'head' }, geometry: { type: 'Polygon', coordinates: [head] } });
-  features.push({ type: 'Feature', properties: { part: 'label', label }, geometry: { type: 'Point', coordinates: point(tip) } });
+  features.push({ type: 'Feature', properties: { part: 'label', kind: 'track', label }, geometry: { type: 'Point', coordinates: point(tip) } });
   return { type: 'FeatureCollection', features };
+}
+
+/** Where a label is pinned to its point: the side of the label the point sits on. */
+export type LabelAnchor = 'top' | 'top-right' | 'right' | 'bottom-right' | 'bottom' | 'bottom-left' | 'left' | 'top-left';
+
+const INWARD_ANCHORS: readonly LabelAnchor[] = ['top', 'top-right', 'right', 'bottom-right', 'bottom', 'bottom-left', 'left', 'top-left'];
+
+/**
+ * The anchor for a label at the far end of something that points `screenDeg` on screen
+ * (0 = up, 90 = right): the label reads back over it, towards where it starts. The view that
+ * frames the band ends close to the edge of the screen on that side; a label centred on the
+ * end ran over the edge by half its width (a portrait phone, the band pointing east).
+ */
+export function inwardAnchor(screenDeg: number): LabelAnchor {
+  const sector = Math.round((((screenDeg % 360) + 360) % 360) / 45) % 8;
+  return INWARD_ANCHORS[sector]!;
 }
 
 /**

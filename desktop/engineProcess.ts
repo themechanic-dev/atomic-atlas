@@ -10,7 +10,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, sep } from 'node:path';
+import { posix, win32 } from 'node:path';
 
 const SETPRIV = '/usr/bin/setpriv';
 
@@ -32,18 +32,32 @@ export function tasklistShowsEngine(output: string): boolean {
 /**
  * Whether a program file is this app's engine: a llama-server inside the app's own engine
  * folder, so that a llama-server the user runs for something else is never taken for it.
+ * Windows paths are compared without regard to case, as Windows does.
  */
-export function programIsEngine(program: string, engineRoot?: string): boolean {
-  if (!basename(program).startsWith('llama-server')) return false;
+export function programIsEngine(program: string, engineRoot?: string, platform: NodeJS.Platform = process.platform): boolean {
+  const path = platform === 'win32' ? win32 : posix;
+  const fold = (text: string): string => (platform === 'win32' ? text.toLowerCase() : text);
+  if (!fold(path.basename(program)).startsWith('llama-server')) return false;
   if (!engineRoot) return true;
-  const root = engineRoot.endsWith(sep) ? engineRoot : engineRoot + sep;
-  return program.startsWith(root);
+  const root = engineRoot.endsWith(path.sep) ? engineRoot : engineRoot + path.sep;
+  return fold(program).startsWith(fold(root));
+}
+
+/** The program file of a Windows process, as PowerShell prints it; empty when it cannot be read. */
+export function windowsProgramOf(pid: number): string {
+  const result = spawnSync(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${pid} -ErrorAction SilentlyContinue).Path`],
+    { encoding: 'utf8', windowsHide: true, timeout: 15000 },
+  );
+  return (result.stdout ?? '').trim().split(/\r?\n/)[0]?.trim() ?? '';
 }
 
 /**
  * Whether the process with this id is our llama-server (a process id can be reused by another
- * program). On Linux the program's path must lie in `engineRoot`; Windows' process list gives
- * only the name.
+ * program): the program's path must lie in `engineRoot`. On Windows the process list names it
+ * first, then PowerShell gives the path; only if the path cannot be read at all does the name
+ * decide, as before (the engine runs as the same user, so its path can always be read).
  */
 export function isEngine(pid: number, platform: NodeJS.Platform = process.platform, engineRoot?: string): boolean {
   if (!(Number.isInteger(pid) && pid > 1)) return false;
@@ -57,11 +71,13 @@ export function isEngine(pid: number, platform: NodeJS.Platform = process.platfo
           // The folder is gone: compare with the path as given.
         }
       }
-      return programIsEngine(readlinkSync(`/proc/${pid}/exe`), root);
+      return programIsEngine(readlinkSync(`/proc/${pid}/exe`), root, 'linux');
     }
     if (platform === 'win32') {
       const result = spawnSync('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true, timeout: 5000 });
-      return tasklistShowsEngine(result.stdout ?? '');
+      if (!tasklistShowsEngine(result.stdout ?? '')) return false;
+      const program = windowsProgramOf(pid);
+      return program === '' || programIsEngine(program, engineRoot, 'win32');
     }
   } catch {
     // Not running, or not ours to read.

@@ -1,7 +1,7 @@
 import type { EffectRing } from '@physics/detonation';
 import type { Point } from 'geojson';
 import { describe, expect, it } from 'vitest';
-import { cloudPathFeatures, ringLabelFeatures } from './overlays';
+import { cloudPathFeatures, inwardAnchor, ringLabelFeatures } from './overlays';
 
 const AT = { lng: 30, lat: 25 };
 const ring = (id: string, radiusM: number): EffectRing => ({ id, radiusM }) as unknown as EffectRing;
@@ -53,5 +53,28 @@ describe("the cloud's path", () => {
 
   it('is not drawn in calm air', () => {
     expect(cloudPathFeatures(AT, result(0, 180)).features).toHaveLength(0);
+  });
+});
+
+describe("the label at the far end of the cloud's path", () => {
+  it('reads back over the band, towards ground zero, whichever way it points on screen', () => {
+    expect(inwardAnchor(0)).toBe('top');
+    expect(inwardAnchor(45)).toBe('top-right');
+    expect(inwardAnchor(90)).toBe('right');
+    expect(inwardAnchor(135)).toBe('bottom-right');
+    expect(inwardAnchor(180)).toBe('bottom');
+    expect(inwardAnchor(225)).toBe('bottom-left');
+    expect(inwardAnchor(270)).toBe('left');
+    expect(inwardAnchor(315)).toBe('top-left');
+  });
+
+  it('takes the nearest of the eight sides, and any angle, the map turned or not', () => {
+    expect(inwardAnchor(80)).toBe('right');
+    expect(inwardAnchor(22)).toBe('top');
+    expect(inwardAnchor(23)).toBe('top-right');
+    expect(inwardAnchor(350)).toBe('top');
+    expect(inwardAnchor(-90)).toBe('left');
+    expect(inwardAnchor(450)).toBe('right');
+    expect(inwardAnchor(90 - 400)).toBe(inwardAnchor(90 - 40));
   });
 });

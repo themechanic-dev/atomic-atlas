@@ -33,8 +33,8 @@ import org.json.JSONObject;
 public class AssistantPlugin extends Plugin {
     private static final String[][] MODELS = {
         // size, url, file, bytes, sha256
-        { "small", "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf", "Qwen3.5-2B-Q4_K_M.gguf", "1280835840", "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223" },
-        { "large", "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf", "Qwen3.5-4B-Q4_K_M.gguf", "2740937888", "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4" },
+        { "small", "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf", "Qwen3.5-2B-Q4_K_M.gguf", "1280835840", "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223" },
+        { "large", "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf", "Qwen3.5-4B-Q4_K_M.gguf", "2740937888", "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4" },
     };
 
     private volatile boolean installing = false;
@@ -50,6 +50,44 @@ public class AssistantPlugin extends Plugin {
         return new File(getContext().getApplicationInfo().nativeLibraryDir, "libllamaserver.so");
     }
 
+    /**
+     * The engine is built for ARMv8.2 with dot product and half precision (scripts/build-android-assistant.mjs).
+     * On an older arm64 core those instructions stop it at once, so there the assistant is not offered.
+     * Read from the kernel's CPU features; if they cannot be read, the engine is offered as before.
+     */
+    private static Boolean cpuRunsServerCache = null;
+
+    static synchronized boolean cpuRunsServer() {
+        if (cpuRunsServerCache != null) return cpuRunsServerCache;
+        boolean ok = true;
+        try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.FileReader("/proc/cpuinfo"))) {
+            String line;
+            boolean seen = false;
+            while ((line = reader.readLine()) != null) {
+                if (!line.startsWith("Features")) continue;
+                seen = true;
+                java.util.List<String> features = java.util.Arrays.asList(line.substring(line.indexOf(':') + 1).trim().split("\\s+"));
+                // Every core must have them: the engine's threads may run on any of them.
+                if (!features.contains("asimddp") || !features.contains("fphp") || !features.contains("asimdhp")) ok = false;
+            }
+            if (!seen) ok = true;
+        } catch (Exception ignored) {
+            ok = true;
+        }
+        cpuRunsServerCache = ok;
+        return ok;
+    }
+
+    /** Process.isAlive() exists only from Android 8; the app runs from Android 7. */
+    private static boolean running(Process process) {
+        try {
+            process.exitValue();
+            return false;
+        } catch (IllegalThreadStateException stillRunning) {
+            return true;
+        }
+    }
+
     private String[] installedModel() {
         for (int i = MODELS.length - 1; i >= 0; i--) {
             File f = new File(modelsDir(), MODELS[i][2]);
@@ -62,8 +100,9 @@ public class AssistantPlugin extends Plugin {
     private JSObject status() {
         String[] model = installedModel();
         JSObject s = new JSObject();
-        s.put("supported", serverBinary().exists());
-        s.put("installed", model != null && serverBinary().exists());
+        boolean supported = serverBinary().exists() && cpuRunsServer();
+        s.put("supported", supported);
+        s.put("installed", model != null && supported);
         s.put("size", model == null ? null : model[0]);
         s.put("installing", installing);
         s.put("running", server != null && port > 0);
@@ -189,7 +228,7 @@ public class AssistantPlugin extends Plugin {
             server = builder.start();
             long started = System.currentTimeMillis();
             while (System.currentTimeMillis() - started < 180000) {
-                if (!server.isAlive()) break;
+                if (!running(server)) break;
                 try {
                     HttpURLConnection health = (HttpURLConnection) new URL("http://127.0.0.1:" + port + "/health").openConnection();
                     health.setConnectTimeout(1000);

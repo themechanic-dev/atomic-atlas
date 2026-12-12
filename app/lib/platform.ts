@@ -21,6 +21,8 @@ export interface AssistantStatus {
   running: boolean;
   device: 'gpu' | 'cpu' | null;
   needsRuntime: boolean;
+  /** The computer's memory, in bytes, when it is little for the installed model (desktop only). */
+  lowMemory?: number | null;
   error: string | null;
 }
 

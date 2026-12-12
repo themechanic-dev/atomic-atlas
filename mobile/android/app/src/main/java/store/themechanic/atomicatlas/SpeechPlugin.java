@@ -3,6 +3,7 @@ package store.themechanic.atomicatlas;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
+import android.text.TextUtils;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -72,7 +73,7 @@ public class SpeechPlugin extends Plugin {
                 item.put("quality", voice.getQuality());
                 item.put("network", voice.isNetworkConnectionRequired());
                 item.put("installed", voice.getFeatures() == null || !voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED));
-                item.put("features", voice.getFeatures() == null ? "" : String.join(",", voice.getFeatures()));
+                item.put("features", voice.getFeatures() == null ? "" : TextUtils.join(",", voice.getFeatures()));
                 list.put(item);
             }
             result.put("engine", tts.getDefaultEngine());

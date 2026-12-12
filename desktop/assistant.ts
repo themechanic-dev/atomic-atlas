@@ -11,6 +11,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { app, type WebContents } from 'electron';
 import { download } from './download';
+import { lowMemoryFor } from './memory';
 import { engineCommand, forgetEngine, rememberEngine, setprivAvailable, stopLeftoverEngine } from './engineProcess';
 
 const LLAMA_RELEASE = 'https://github.com/ggml-org/llama.cpp/releases/download/b12308';
@@ -20,13 +21,13 @@ export type AssistantSize = 'small' | 'large';
 /** The models offered, chosen by measurement (ΣΧΕΔΙΟ §8, phase 0.7). */
 export const ASSISTANT_MODELS: Record<AssistantSize, { url: string; file: string; bytes: number; sha256: string }> = {
   small: {
-    url: 'https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf',
+    url: 'https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf',
     file: 'Qwen3.5-4B-Q4_K_M.gguf',
     bytes: 2_740_937_888,
     sha256: '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4',
   },
   large: {
-    url: 'https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_M.gguf',
+    url: 'https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q4_K_M.gguf',
     file: 'Qwen3.5-9B-Q4_K_M.gguf',
     bytes: 5_680_522_464,
     sha256: '03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8',
@@ -101,6 +102,8 @@ export interface AssistantStatus {
   device: 'gpu' | 'cpu' | null;
   /** Windows only: the Microsoft Visual C++ runtime that llama.cpp needs is missing and will be installed. */
   needsRuntime: boolean;
+  /** The computer's memory, in bytes, when it is little for the installed model; otherwise null. */
+  lowMemory: number | null;
   error: string | null;
 }
 
@@ -123,6 +126,7 @@ export function assistantStatus(): AssistantStatus {
     running: server !== null && serverPort > 0,
     device,
     needsRuntime: runtimeMissing(),
+    lowMemory: model ? lowMemoryFor(ASSISTANT_MODELS[model.size].bytes) : null,
     error: lastError,
   };
 }

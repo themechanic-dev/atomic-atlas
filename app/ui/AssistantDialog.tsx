@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { cleanPartial } from '../assistant/clean';
 import { t } from '../i18n';
+import { formatNumber } from '../lib/format';
 import {
   ask,
   assistantProgress,
@@ -81,6 +82,11 @@ export function AssistantDialog({ onClose }: { onClose: () => void }) {
     body = (
       <div class="assistant" data-testid="assistant">
         <div class="assistant-messages" ref={list} data-testid="assistant-messages">
+          {status.lowMemory ? (
+            <p class="hint warn" data-testid="assistant-low-memory">
+              {t('assistant.lowMemory', { memory: `${formatNumber(status.lowMemory / 1e9, 2)} GB` })}
+            </p>
+          ) : null}
           {messages.length === 0 ? <p class="hint">{t('assistant.welcome')}</p> : null}
           {messages.map((m, i) => (
             <div key={i} class={`assistant-message is-${m.role}`}>

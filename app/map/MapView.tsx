@@ -40,6 +40,7 @@ import {
   cloudTrackFeatures,
   falloutFeatures,
   falloutReachM,
+  inwardAnchor,
   resultBounds,
   ringFeatures,
   ringLabelFeatures,
@@ -280,7 +281,7 @@ function addOverlays(map: MapLibreMap): void {
     id: CLOUD_LABEL_LAYER,
     type: 'symbol',
     source: 'aa-cloud',
-    filter: ['==', ['get', 'part'], 'label'],
+    filter: CLOUD_LABEL_FILTER as never,
     layout: {
       'text-field': ['get', 'label'],
       'text-font': LABEL_FONT,
@@ -349,7 +350,8 @@ function addOverlays(map: MapLibreMap): void {
       'text-field': ['get', 'label'],
       'text-font': LABEL_FONT,
       'text-size': 12.5,
-      'text-anchor': 'center',
+      // At the far end of the band, reading back over it (see inwardAnchor).
+      'text-anchor': ['coalesce', ['get', 'anchor'], 'center'],
       'text-max-width': 40,
     },
     paint: {
@@ -461,6 +463,7 @@ function applyDetonation(map: MapLibreMap, playbackOnly = false): void {
     fallout.setData(EMPTY);
     cloud.setData(EMPTY);
     cloudPath.setData(EMPTY);
+    cloudPathData = null;
     cloudPathKey = -1;
   } else {
     rings.setData(ringFeatures(current.at, current.result, frame));
@@ -505,14 +508,21 @@ function applyDetonation(map: MapLibreMap, playbackOnly = false): void {
       cloudPathKey = pathKey;
       const band = cloudPathFeatures(current.at, current.result, pathReach) as FeatureCollection<Polygon | Point>;
       if (band.features.length > 0 && !Number.isFinite(pathReach)) {
-        // In the middle of the band's far end, so it stays inside the view that frames the band.
-        const end = destination(current.at, current.result.fallout.wind.towardsDeg, dayM);
+        // In the middle of the band's far end, reading back over the band: the view that frames
+        // the band ends close to the edge of the screen there.
+        const towards = current.result.fallout.wind.towardsDeg;
+        const end = destination(current.at, towards, dayM);
         band.features.push({
           type: 'Feature',
-          properties: { part: 'label', label: t('map.cloudDay', { hours: CLOUD_PATH_HOURS, distance: formatDistance(dayM, 2) }) },
+          properties: {
+            part: 'label',
+            label: t('map.cloudDay', { hours: CLOUD_PATH_HOURS, distance: formatDistance(dayM, 2) }),
+            anchor: inwardAnchor(towards - map.getBearing()),
+          },
           geometry: { type: 'Point', coordinates: [end.lng, end.lat] },
         });
       }
+      cloudPathData = band;
       cloudPath.setData(band);
     }
     if (frame && frame.driftEndM > 1) {
@@ -523,7 +533,7 @@ function applyDetonation(map: MapLibreMap, playbackOnly = false): void {
         const end = destination(current.at, frame.towardsDeg, plumeEndM);
         track.features.push({
           type: 'Feature',
-          properties: { part: 'label', label: t('map.falloutEnd', { distance: formatDistance(plumeEndM, 2) }) },
+          properties: { part: 'label', kind: 'end', label: t('map.falloutEnd', { distance: formatDistance(plumeEndM, 2) }) },
           geometry: { type: 'Point', coordinates: [end.lng, end.lat] },
         });
       }
@@ -534,6 +544,44 @@ function applyDetonation(map: MapLibreMap, playbackOnly = false): void {
   }
   if (playbackOnly) applyReach();
   else applyBuildings(map);
+  syncLabelScale(map);
+}
+
+/**
+ * Below these sizes on screen a ring, or the arrow of the cloud's drift, is a dot: its label
+ * points at nothing. Measured 12/12/2026 (1.8.5): at the end of the playback the view frames
+ * the cloud's first day, hundreds of km, the rings shrink to a pixel at ground zero, and their
+ * labels and the drift's ran off the edge of a phone's screen or under the panel.
+ */
+const MIN_LABELLED_RING_PX = 14;
+const MIN_LABELLED_DRIFT_PX = 8;
+/** The cloud layer's labels: the drift's ('track') and where the fallout ends ('end'). */
+const CLOUD_LABEL_FILTER = ['==', ['get', 'part'], 'label'] as const;
+const CLOUD_LABEL_FILTER_NO_TRACK = ['all', CLOUD_LABEL_FILTER, ['!=', ['get', 'kind'], 'track']] as const;
+
+/**
+ * Shows the labels of the rings and of the cloud's drift only while those can be seen, and the
+ * ring labels only in the detonation simulators (the one place that decides their visibility).
+ */
+function syncLabelScale(map: MapLibreMap): void {
+  const current = detonation.value;
+  const frame = blastFrame.value;
+  let showRings = true;
+  let showDrift = true;
+  if (current) {
+    const metresPerPx = (40_075_016.686 * Math.cos((current.at.lat * Math.PI) / 180)) / (512 * 2 ** map.getZoom());
+    const ringM = Math.max(0, ...ringsAt(current.result, frame).map((r) => r.radiusM));
+    showRings = ringM / metresPerPx >= MIN_LABELLED_RING_PX;
+    showDrift = !frame || frame.driftM / metresPerPx >= MIN_LABELLED_DRIFT_PX;
+  }
+  const ringVisibility = mode.value === 'accident' || !showRings ? 'none' : 'visible';
+  if (map.getLayer('aa-ring-labels') && (map.getLayoutProperty('aa-ring-labels', 'visibility') ?? 'visible') !== ringVisibility) {
+    map.setLayoutProperty('aa-ring-labels', 'visibility', ringVisibility);
+  }
+  const filter = showDrift ? CLOUD_LABEL_FILTER : CLOUD_LABEL_FILTER_NO_TRACK;
+  if (map.getLayer(CLOUD_LABEL_LAYER) && JSON.stringify(map.getFilter(CLOUD_LABEL_LAYER)) !== JSON.stringify(filter)) {
+    map.setFilter(CLOUD_LABEL_LAYER, filter as never);
+  }
 }
 
 /** What the fallout layer holds now: -1 for all of it, otherwise how far downwind (5 m steps). */
@@ -545,6 +593,19 @@ const unfolds = (result: DetonationResult): boolean => falloutReachM(result) !==
 let falloutKey = -1;
 let cloudPathKey = -1;
 let ringsAppliedAt = 0;
+/** What the cloud's path layer holds now: kept so that turning the map can move its label. */
+let cloudPathData: FeatureCollection<Polygon | Point> | null = null;
+
+/** Once the map has turned, the label at the end of the cloud's path reads back over the band again. */
+function syncCloudPathLabel(map: MapLibreMap): void {
+  const current = detonation.value;
+  const label = cloudPathData?.features.find((f) => f.properties?.part === 'label');
+  if (!current || !cloudPathData || !label?.properties) return;
+  const anchor = inwardAnchor(current.result.fallout.wind.towardsDeg - map.getBearing());
+  if (label.properties.anchor === anchor) return;
+  label.properties.anchor = anchor;
+  (map.getSource(CLOUD_PATH_SOURCE) as GeoJSONSource | undefined)?.setData(cloudPathData);
+}
 
 const firstYear = (dose: PointDose): number => dose.firstYearSv;
 const thyroid = (dose: PointDose): number => dose.thyroidSv;
@@ -594,7 +655,6 @@ function applyAccident(map: MapLibreMap): void {
     'aa-rings-line-radiation',
     'aa-rings-line-front-edge',
     'aa-rings-line-front',
-    'aa-ring-labels',
     'aa-cloud-ahead',
     'aa-cloud-done',
     'aa-cloud-head',
@@ -602,6 +662,8 @@ function applyAccident(map: MapLibreMap): void {
   ];
   for (const id of detonationLayers) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', inAccident ? 'none' : 'visible');
   for (const id of ['aa-plume-fill', 'aa-plume-line', 'aa-iodine-line']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', inAccident ? 'visible' : 'none');
+  // The ring labels also hide when the rings are too small to see.
+  syncLabelScale(map);
 }
 
 /** Read-out for a point in the accident simulator: the dose there. */
@@ -827,6 +889,8 @@ export function MapView() {
       map.easeTo({ pitch: tilted ? 0 : 58, bearing: tilted ? 0 : map.getBearing(), duration: settings.value.reduceMotion ? 0 : 700 });
     });
     map.on('pitchend', syncTilt);
+    map.on('rotateend', () => syncCloudPathLabel(map));
+    map.on('zoom', () => syncLabelScale(map));
     map.addControl({ onAdd: () => tiltHolder, onRemove: () => tiltHolder.remove() }, 'top-right');
     let scale = new maplibregl.ScaleControl({ unit: s.distance === 'mi' ? 'imperial' : 'metric', maxWidth: 140 });
     map.addControl(scale, 'bottom-right');

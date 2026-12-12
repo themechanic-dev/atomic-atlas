@@ -53,4 +53,14 @@ describe("the assistant's engine never outlives the app", () => {
     expect(programIsEngine(`${root}-other/cpu/llama-server`, root)).toBe(false);
     expect(programIsEngine(`${root}/cpu/python3`, root)).toBe(false);
   });
+
+  it('on Windows compares the path without regard to case, with backslashes', () => {
+    const root = 'C:\\Users\\u\\AppData\\Roaming\\Atomic Atlas\\assistant\\engine';
+    expect(programIsEngine(`${root}\\cpu\\llama-b12308\\llama-server.exe`, root, 'win32')).toBe(true);
+    expect(programIsEngine('c:\\users\\U\\appdata\\roaming\\atomic atlas\\assistant\\engine\\cpu\\LLAMA-SERVER.EXE', root, 'win32')).toBe(true);
+    // Another program's llama-server, or the same name outside the folder: never stopped.
+    expect(programIsEngine('C:\\tools\\llama.cpp\\llama-server.exe', root, 'win32')).toBe(false);
+    expect(programIsEngine(`${root}-old\\cpu\\llama-server.exe`, root, 'win32')).toBe(false);
+    expect(programIsEngine(`${root}\\cpu\\notepad.exe`, root, 'win32')).toBe(false);
+  });
 });

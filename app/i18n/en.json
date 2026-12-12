@@ -717,6 +717,7 @@
   "assistant.download.runtime": "Windows will also install the Microsoft Visual C++ runtime, which the assistant needs, and will ask for your permission once.",
   "assistant.downloading": "Downloading… {percent} %",
   "assistant.download.error": "The download did not finish. Check the internet connection and try again.",
+  "assistant.lowMemory": "This computer has {memory} of memory, little for this assistant: an answer can take minutes, and the app may stop responding meanwhile. Closing other programs helps, and so do the 2D map or the globe instead of a 3D city.",
   "assistant.welcome": "Ask about the results, or ask for a simulation in words, for example “A 300 kt burst at the surface” or “Compare 15 kt and 1 Mt”. Place ground zero on the map first.",
   "assistant.placeholder": "Ask the assistant…",
   "assistant.send": "Send",
