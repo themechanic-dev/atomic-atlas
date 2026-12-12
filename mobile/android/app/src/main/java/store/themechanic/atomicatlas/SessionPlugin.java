@@ -15,9 +15,10 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 public class SessionPlugin extends Plugin {
     @PluginMethod
     public void restored(PluginCall call) {
-        if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).markPageAsked();
+        boolean restored = MainActivity.recreated;
+        if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).markPageAsked(restored);
         JSObject result = new JSObject();
-        result.put("restored", MainActivity.recreated);
+        result.put("restored", restored);
         call.resolve(result);
     }
 }

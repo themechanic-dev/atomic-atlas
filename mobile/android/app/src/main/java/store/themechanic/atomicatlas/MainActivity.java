@@ -13,6 +13,13 @@ import com.getcapacitor.WebViewListener;
 public class MainActivity extends BridgeActivity {
     /** When the page was last started again after its renderer stopped, to avoid a loop. */
     private static long lastRecovery = 0;
+    /** When a page was last given the user's setup back (SessionPlugin), or 0. */
+    private static volatile long restoredAt = 0;
+    /**
+     * A page given the setup back whose renderer stops again sooner than this starts empty
+     * instead: the setup itself may be what stops it (as desktop/pageRetry.ts on a computer).
+     */
+    private static final long RESTORE_SETTLE_MS = 60_000;
     /** Saved with the screen's state once its page has asked whether to put the setup back. */
     private static final String PAGE_ASKED = "atomicatlas.pageAsked";
     /**
@@ -25,9 +32,10 @@ public class MainActivity extends BridgeActivity {
     /** Whether this screen's page has asked (SessionPlugin), or the screen it replaces had. */
     private volatile boolean pageAsked = false;
 
-    /** Called by SessionPlugin when the page asks at start-up. */
-    void markPageAsked() {
+    /** Called by SessionPlugin when the page asks at start-up; `restored`: what it was told. */
+    void markPageAsked(boolean restored) {
         pageAsked = true;
+        restoredAt = restored ? SystemClock.elapsedRealtime() : 0;
     }
 
     @Override
@@ -49,16 +57,23 @@ public class MainActivity extends BridgeActivity {
         // If the system stops the page's renderer (for example to free memory while the
         // assistant runs, or while another app is in front), the page is started again
         // instead of the whole app closing, and it puts back what the user had set up.
-        // A second stop soon after is left to crash, so a fault at start cannot loop.
+        // If the page that was given the setup back stops again within RESTORE_SETTLE_MS,
+        // the next one starts empty instead (the setup may be what stops it). A second stop
+        // soon after an empty start is left to crash, so a fault at start cannot loop.
         bridge.addWebViewListener(new WebViewListener() {
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 long now = SystemClock.elapsedRealtime();
-                if (lastRecovery != 0 && now - lastRecovery < 30_000) return false;
+                boolean diedSoonAfterRestore = restoredAt != 0 && now - restoredAt < RESTORE_SETTLE_MS;
+                if (!diedSoonAfterRestore && lastRecovery != 0 && now - lastRecovery < 30_000) return false;
                 lastRecovery = now;
+                restoredAt = 0;
+                // Saved with the screen's state below: false makes the next page start empty.
+                if (diedSoonAfterRestore) pageAsked = false;
                 // Android calls this only from 8 on; the check keeps the build honest for Android 7.
                 boolean crashed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && detail.didCrash();
-                Log.w("AtomicAtlas", "The page renderer stopped (crash: " + crashed + "); starting the page again.");
+                Log.w("AtomicAtlas", "The page renderer stopped (crash: " + crashed + "); starting the page again"
+                    + (diedSoonAfterRestore ? ", empty (it stopped soon after its setup was put back)." : "."));
                 recreate();
                 return true;
             }

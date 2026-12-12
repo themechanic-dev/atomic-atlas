@@ -64,4 +64,21 @@ describe('which page loaded again puts the setup back (desktop)', () => {
     r.lost(121_000 + PAGE_RESTORE_SETTLE_MS + 1);
     expect(r.ask(121_000 + PAGE_RESTORE_SETTLE_MS + 500)).toBe(true);
   });
+
+  it('judges by when the page died, not when it is loaded again a minute later (second eye, 12/12)', () => {
+    // desktop/main.ts passes the time of the loss: with the tries a minute apart, a page given
+    // the setup that dies 20 s later would look settled if the reload time were used.
+    const retries = new PageRetries();
+    const r = new PageRestore();
+    r.ask(0);
+    for (let i = 0; i < 6; i++) retries.next(i * 1_000); // the quick tries are used up
+    const restoredAt = 10_000;
+    r.lost(restoredAt - 1_000);
+    expect(r.ask(restoredAt)).toBe(true);
+    const diedAt = restoredAt + 20_000;
+    const reloadAt = diedAt + retries.next(diedAt);
+    expect(reloadAt - restoredAt).toBeGreaterThan(PAGE_RESTORE_SETTLE_MS);
+    r.lost(diedAt);
+    expect(r.ask(reloadAt + 500)).toBe(false);
+  });
 });

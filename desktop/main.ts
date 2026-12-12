@@ -254,14 +254,17 @@ function createWindow(): void {
   win.webContents.on('render-process-gone', (_event, details) => {
     console.error('page process gone', details.reason, details.exitCode);
     if (details.reason === 'clean-exit' || win.isDestroyed()) return;
+    // The time it died, not of the reload: once the tries are a minute apart, a page given the
+    // setup back that died again within PAGE_RESTORE_SETTLE_MS would otherwise look settled.
+    const lostAt = Date.now();
     clearTimeout(retry);
     retry = setTimeout(() => {
       if (win.isDestroyed()) return;
       // The new page puts the user's setup back (app/state/session.ts) instead of starting empty,
       // unless it has none of this run or the setup may be what stopped it (desktop/pageRetry.ts).
-      pageRestore.lost(Date.now());
+      pageRestore.lost(lostAt);
       win.webContents.reload();
-    }, pageRetries.next(Date.now()));
+    }, pageRetries.next(lostAt));
   });
   win.on('closed', () => clearTimeout(retry));
 
