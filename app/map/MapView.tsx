@@ -1010,8 +1010,9 @@ export function MapView() {
       effect(() => {
         const run = accidentRun.value;
         const inAccident = mode.value === 'accident';
-        if (!styleReady) return;
-        untracked(() => applyAccident(map));
+        // The shapes need the style (it draws them itself when it loads); the view does not,
+        // so a run put back at start-up (state/session) is framed before the style is in.
+        if (styleReady) untracked(() => applyAccident(map));
         if (!run || !inAccident) return;
         const reach = Math.max(distanceToDose(run.result.release, firstYear, PLUME_LEVELS_SV[PLUME_LEVELS_SV.length - 1]!), 3000);
         const tip = destination(run.at, run.towardsDeg, reach);

@@ -65,6 +65,17 @@ export function removeSalvo(id: number): void {
   });
 }
 
+/** Puts back launches and a defence set up earlier (see state/session); new launches number on from them. */
+export function restoreWar(saved: Salvo[], savedDefence: DefenceSettings): void {
+  batch(() => {
+    salvos.value = [...saved].sort((a, b) => a.launchAtS - b.launchAtS);
+    defence.value = savedDefence;
+    nextId = saved.reduce((max, s) => Math.max(max, s.id), 0) + 1;
+    warStop();
+    warCasualties.value = NO_CASUALTIES;
+  });
+}
+
 export function clearWar(): void {
   batch(() => {
     salvos.value = [];

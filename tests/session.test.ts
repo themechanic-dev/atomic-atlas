@@ -1,0 +1,140 @@
+// Tests for the setup the phone keeps when Android starts the screen again (app/state/session.ts).
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// The playback modules stop their animation frames when they load; Node has none.
+vi.hoisted(() => {
+  const g = globalThis as Record<string, unknown>;
+  g.requestAnimationFrame ??= (callback: (time: number) => void) => setTimeout(() => callback(Date.now()), 16) as unknown as number;
+  g.cancelAnimationFrame ??= (id: number) => clearTimeout(id);
+});
+import { DEFAULT_DEFENCE } from '../physics/defence/layers';
+import { accidentForm, accidentRun, accidentSite, clearAccident, DEFAULT_ACCIDENT_FORM } from '../app/state/accident';
+import { clearMissiles, launchPoint, missileId, MISSILES, picking, restoreMissiles, shape, targets, warheadYieldKt } from '../app/state/missiles';
+import { applySession, captureSession, parseSession } from '../app/state/session';
+import { DEFAULT_FORM, detonation, form, groundZero } from '../app/state/simulation';
+import { mode } from '../app/state/ui';
+import { addCurrentLaunch, clearWar, defence, salvos } from '../app/state/war';
+import { waterDepthGiven } from '../app/state/water';
+
+const NAGASAKI = { lat: 32.7736, lng: 129.8634 };
+const missile = MISSILES.find((w) => w.warheadsMax >= 3)!;
+
+beforeEach(() => {
+  mode.value = 'detonation';
+  form.value = { ...DEFAULT_FORM };
+  groundZero.value = null;
+  waterDepthGiven.value = null;
+  detonation.value = null;
+  clearMissiles();
+  missileId.value = null;
+  warheadYieldKt.value = null;
+  shape.value = 'minimumEnergy';
+  clearWar();
+  defence.value = DEFAULT_DEFENCE;
+  clearAccident();
+  accidentForm.value = { ...DEFAULT_ACCIDENT_FORM };
+});
+
+describe('the setup kept on the phone', () => {
+  it('survives a round trip through storage', () => {
+    form.value = { ...DEFAULT_FORM, yieldKt: 21, burstMode: 'custom', heightM: 503, fissionFraction: 1, weaponId: null };
+    groundZero.value = NAGASAKI;
+    waterDepthGiven.value = { at: NAGASAKI, depthM: 55 };
+    restoreMissiles({
+      missileId: missile.id,
+      launchPoint: { lat: 10, lng: 20 },
+      targets: [
+        { lat: 11, lng: 21 },
+        { lat: 12, lng: 22 },
+      ],
+      shape: 'lofted',
+      warheadYieldKt: missile.yieldsKt[0]!,
+      picking: 'target',
+    });
+    defence.value = { ...DEFAULT_DEFENCE, boostS: 200, layers: { ...DEFAULT_DEFENCE.layers, terminal: { enabled: true, shots: 3, killProbability: 0.7 } } };
+    accidentForm.value = { ...DEFAULT_ACCIDENT_FORM, scale: 0.1, stability: 'F', windFromDeg: 90 };
+    accidentSite.value = { lat: 51.39, lng: 30.1 };
+    mode.value = 'accident';
+
+    const saved = captureSession();
+    const back = parseSession(JSON.stringify(saved));
+    expect(back).toEqual(saved);
+  });
+
+  it('puts the setup back and calculates again the results that were on screen', () => {
+    const session = parseSession(
+      JSON.stringify({
+        mode: 'accident',
+        detonation: { form: { ...DEFAULT_FORM, yieldKt: 21 }, groundZero: NAGASAKI, waterDepthM: null, detonated: false },
+        accident: { form: { ...DEFAULT_ACCIDENT_FORM, accidentId: DEFAULT_ACCIDENT_FORM.accidentId }, site: { lat: 51.39, lng: 30.1 }, ran: true },
+      }),
+    )!;
+    applySession(session);
+    expect(mode.value).toBe('accident');
+    expect(form.value.yieldKt).toBe(21);
+    expect(groundZero.value).toEqual(NAGASAKI);
+    expect(accidentSite.value).toEqual({ lat: 51.39, lng: 30.1 });
+    expect(accidentRun.value).not.toBeNull();
+    expect(accidentRun.value!.at).toEqual({ lat: 51.39, lng: 30.1 });
+  });
+
+  it('keeps the missile editor as it was, with the next click placing a target', () => {
+    applySession(
+      parseSession(
+        JSON.stringify({
+          mode: 'missiles',
+          missiles: { missileId: missile.id, launchPoint: { lat: 10, lng: 20 }, targets: [{ lat: 11, lng: 21 }], shape: 'depressed', warheadYieldKt: 100, picking: 'target' },
+        }),
+      )!,
+    );
+    expect(mode.value).toBe('missiles');
+    expect(missileId.value).toBe(missile.id);
+    expect(launchPoint.value).toEqual({ lat: 10, lng: 20 });
+    expect(targets.value).toEqual([{ lat: 11, lng: 21 }]);
+    expect(shape.value).toBe('depressed');
+    expect(picking.value).toBe('target');
+  });
+
+  it('numbers new launches on from the ones put back', () => {
+    const salvo = { id: 9, weaponId: missile.id, yieldKt: 100, from: { lat: 10, lng: 20 }, targets: [{ lat: 11, lng: 21 }], shape: 'minimumEnergy', launchAtS: 60 };
+    applySession(parseSession(JSON.stringify({ war: { salvos: [salvo, { ...salvo, id: 4, launchAtS: 0 }] } }))!);
+    expect(salvos.value.map((s) => s.id)).toEqual([4, 9]);
+    restoreMissiles({ missileId: missile.id, launchPoint: { lat: 10, lng: 20 }, targets: [{ lat: 10.5, lng: 20.5 }], shape: 'minimumEnergy', warheadYieldKt: 100, picking: 'target' });
+    addCurrentLaunch(120);
+    expect(salvos.value.map((s) => s.id)).toEqual([4, 9, 10]);
+  });
+
+  it('ignores damaged or unknown values', () => {
+    expect(parseSession(null)).toBeNull();
+    expect(parseSession('not json')).toBeNull();
+    expect(parseSession('[1, 2]')).toBeNull();
+    const session = parseSession(
+      JSON.stringify({
+        mode: 'war-room',
+        detonation: { form: { yieldKt: -5, burstMode: 'orbital', fissionFraction: 3, weaponId: 'no-such-weapon' }, groundZero: { lat: 200, lng: 0 }, detonated: true },
+        missiles: { missileId: 'no-such-missile', launchPoint: { lat: 'x' }, targets: [{ lat: 1, lng: 2 }], shape: 'spiral', picking: 'target' },
+        war: { salvos: [{ id: 1, weaponId: 'no-such-missile' }, 'junk'], defence: { boostS: -1, layers: { boost: { enabled: 'yes', shots: 1e9 } } } },
+        accident: { form: { accidentId: 'nowhere', stability: 'Z', scale: 9 }, site: null, ran: true },
+      }),
+    )!;
+    expect(session.mode).toBe('detonation');
+    expect(session.detonation.form).toEqual(DEFAULT_FORM);
+    expect(session.detonation.groundZero).toBeNull();
+    // Without a place there is no result to calculate again.
+    expect(session.detonation.detonated).toBe(false);
+    expect(session.missiles).toEqual({ missileId: null, launchPoint: null, targets: [], shape: 'minimumEnergy', warheadYieldKt: null, picking: 'launch' });
+    expect(session.war.salvos).toEqual([]);
+    expect(session.war.defence).toEqual(DEFAULT_DEFENCE);
+    expect(session.accident).toEqual({ form: DEFAULT_ACCIDENT_FORM, site: null, ran: false });
+  });
+
+  it('saves and restores nothing outside the Android app', async () => {
+    const { initSession } = await import('../app/state/session');
+    // In tests there is no Capacitor bridge: the call returns at once and changes nothing.
+    groundZero.value = NAGASAKI;
+    await initSession();
+    expect(groundZero.value).toEqual(NAGASAKI);
+    expect(mode.value).toBe('detonation');
+  });
+});

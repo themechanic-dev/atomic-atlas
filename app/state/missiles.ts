@@ -130,6 +130,27 @@ export function clearMissiles(): void {
   });
 }
 
+/** Puts back a launch set up earlier (see state/session): the editor as it was, stopped. */
+export function restoreMissiles(saved: {
+  missileId: string | null;
+  launchPoint: LngLat | null;
+  targets: LngLat[];
+  shape: TrajectoryShape;
+  warheadYieldKt: number | null;
+  picking: PickTarget;
+}): void {
+  batch(() => {
+    missileId.value = saved.missileId;
+    launchPoint.value = saved.launchPoint;
+    targets.value = saved.targets;
+    shape.value = saved.shape;
+    warheadYieldKt.value = saved.warheadYieldKt;
+    picking.value = saved.picking;
+    stop();
+  });
+  void checkPlatform();
+}
+
 /** Back from the city map to the flight that led there. */
 export function returnToFlight(): void {
   mode.value = 'missiles';

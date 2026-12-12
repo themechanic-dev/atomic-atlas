@@ -4,6 +4,7 @@ import { render } from 'preact';
 import { initSettings } from './state/settings';
 import { assistantSupported, refreshAssistant } from './state/assistant';
 import { initDownloads } from './state/downloads';
+import { initSession } from './state/session';
 import { initVoice } from './state/voice';
 import './styles/app.css';
 import { App } from './ui/App';
@@ -16,3 +17,5 @@ if (assistantSupported()) void refreshAssistant();
 
 const root = document.getElementById('app');
 if (root) render(<App />, root);
+// On Android, the last setup comes back when the system had to start the screen again.
+void initSession();

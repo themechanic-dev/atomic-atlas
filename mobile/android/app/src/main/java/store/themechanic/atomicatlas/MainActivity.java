@@ -12,6 +12,11 @@ import com.getcapacitor.WebViewListener;
 public class MainActivity extends BridgeActivity {
     /** When the page was last started again after its renderer stopped, to avoid a loop. */
     private static long lastRecovery = 0;
+    /**
+     * True when Android recreated this screen from saved state (after recreate() below, or
+     * after it closed the app in the background); false when the user opened the app.
+     */
+    static volatile boolean recreated = false;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -19,9 +24,12 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SpeechPlugin.class);
         registerPlugin(AssistantPlugin.class);
         registerPlugin(PopulationPlugin.class);
+        registerPlugin(SessionPlugin.class);
+        recreated = savedInstanceState != null;
         super.onCreate(savedInstanceState);
         // If the system stops the page's renderer (for example to free memory while the
-        // assistant runs), the page is started again instead of the whole app closing.
+        // assistant runs, or while another app is in front), the page is started again
+        // instead of the whole app closing, and it puts back what the user had set up.
         // A second stop soon after is left to crash, so a fault at start cannot loop.
         bridge.addWebViewListener(new WebViewListener() {
             @Override
