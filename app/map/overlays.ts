@@ -121,7 +121,7 @@ export function ringLabelFeatures(
   rings: EffectRing[],
   label: (ring: EffectRing) => string,
   windTowardsDeg?: number,
-): FeatureCollection {
+): FeatureCollection<Point> {
   const visible = rings.filter((r) => r.radiusM > 0).sort((a, b) => a.radiusM - b.radiusM);
   const centre = windTowardsDeg === undefined ? 90 : windTowardsDeg + 180;
   return {
@@ -238,6 +238,30 @@ const INWARD_ANCHORS: readonly LabelAnchor[] = ['top', 'top-right', 'right', 'bo
 export function inwardAnchor(screenDeg: number): LabelAnchor {
   const sector = Math.round((((screenDeg % 360) + 360) % 360) / 45) % 8;
   return INWARD_ANCHORS[sector]!;
+}
+
+/** The ring labels' text: 12.5 px wide characters at most this wide (Noto Sans), wrapped at 14 em. */
+const RING_LABEL_CHAR_PX = 7.2;
+const RING_LABEL_MAX_PX = 14 * 12.5;
+/** The gap between a ring label's point and its text (`text-offset` 0.5 em). */
+const RING_LABEL_GAP_PX = 6.25;
+
+/**
+ * Which way a ring's label reads on screen, given where its point is (`x`), where ground zero
+ * is (`centreX`) and how wide the screen is, all in pixels. Outwards, away from ground zero, so
+ * labels do not cover the rings inside; but where the text would then run off the edge of the
+ * screen (the rings filling a portrait phone, a label near the left edge reading left), it
+ * reads inwards, over the ring, instead. If it fits neither way, the side with more room.
+ * 'left' puts the text to the right of its point, 'right' to the left of it.
+ */
+export function ringLabelAnchor(x: number, centreX: number, text: string, widthPx: number, marginPx = 6): 'left' | 'right' {
+  const textPx = Math.min(text.length * RING_LABEL_CHAR_PX, RING_LABEL_MAX_PX) + RING_LABEL_GAP_PX;
+  const fitsRight = x + textPx + marginPx <= widthPx;
+  const fitsLeft = x - textPx - marginPx >= 0;
+  const outwards = x >= centreX ? 'left' : 'right';
+  if (outwards === 'left' ? fitsRight : fitsLeft) return outwards;
+  if (outwards === 'left' ? fitsLeft : fitsRight) return outwards === 'left' ? 'right' : 'left';
+  return widthPx - x >= x ? 'left' : 'right';
 }
 
 /**

@@ -41,6 +41,7 @@ import {
   falloutFeatures,
   falloutReachM,
   inwardAnchor,
+  ringLabelAnchor,
   resultBounds,
   ringFeatures,
   ringLabelFeatures,
@@ -461,6 +462,7 @@ function applyDetonation(map: MapLibreMap, playbackOnly = false): void {
   if (!current) {
     rings.setData(EMPTY);
     labels.setData(EMPTY);
+    ringLabelData = null;
     fallout.setData(EMPTY);
     cloud.setData(EMPTY);
     cloudPath.setData(EMPTY);
@@ -471,14 +473,14 @@ function applyDetonation(map: MapLibreMap, playbackOnly = false): void {
     // The labels keep to the side away from the wind that carries the cloud (the playback's
     // wind is the fallout model's), so they stay put when the playback starts.
     const wind = current.result.fallout.wind;
-    labels.setData(
-      ringLabelFeatures(
-        current.at,
-        ringsAt(current.result, frame),
-        (ring) => `${t(`effect.${ring.id}.short`)} · ${formatDistance(ring.radiusM)}`,
-        wind.speedMs > 0.5 ? wind.towardsDeg : undefined,
-      ),
+    ringLabelData = ringLabelFeatures(
+      current.at,
+      ringsAt(current.result, frame),
+      (ring) => `${t(`effect.${ring.id}.short`)} · ${formatDistance(ring.radiusM)}`,
+      wind.speedMs > 0.5 ? wind.towardsDeg : undefined,
     );
+    fitRingLabels(map, ringLabelData);
+    labels.setData(ringLabelData);
     // During playback the fallout has come down as far as the wind has carried the cloud.
     // At the end the rest of it, which comes down over the following hours, unfolds along
     // the wind until the weakest contour closes. The finished picture shows all of it.
@@ -596,6 +598,36 @@ let cloudPathKey = -1;
 let ringsAppliedAt = 0;
 /** What the cloud's path layer holds now: kept so that turning the map can move its label. */
 let cloudPathData: FeatureCollection<Polygon | Point> | null = null;
+
+/** What the ring labels' layer holds now: kept so that moving the map can turn them to fit. */
+let ringLabelData: FeatureCollection<Point> | null = null;
+
+/** Turns each ring label to read the way that keeps its text on screen (see ringLabelAnchor). True if one changed. */
+function fitRingLabels(map: MapLibreMap, data: FeatureCollection<Point>): boolean {
+  const current = detonation.value;
+  if (!current) return false;
+  const width = map.getContainer().clientWidth;
+  if (!(width > 0)) return false;
+  const centreX = map.project([current.at.lng, current.at.lat]).x;
+  let changed = false;
+  for (const feature of data.features) {
+    const props = feature.properties;
+    if (!props) continue;
+    const [lng, lat] = feature.geometry.coordinates as [number, number];
+    const anchor = ringLabelAnchor(map.project([lng, lat]).x, centreX, String(props.label ?? ''), width);
+    if (props.anchor !== anchor) {
+      props.anchor = anchor;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+/** After the map has moved, zoomed or turned, the ring labels that would run off the screen read the other way. */
+function syncRingLabels(map: MapLibreMap): void {
+  if (!ringLabelData || !fitRingLabels(map, ringLabelData)) return;
+  (map.getSource('aa-ring-labels') as GeoJSONSource | undefined)?.setData(ringLabelData);
+}
 
 /** Once the map has turned, the label at the end of the cloud's path reads back over the band again. */
 function syncCloudPathLabel(map: MapLibreMap): void {
@@ -891,6 +923,8 @@ export function MapView() {
     });
     map.on('pitchend', syncTilt);
     map.on('rotateend', () => syncCloudPathLabel(map));
+    map.on('moveend', () => syncRingLabels(map));
+    map.on('resize', () => syncRingLabels(map));
     map.on('zoom', () => syncLabelScale(map));
     map.addControl({ onAdd: () => tiltHolder, onRemove: () => tiltHolder.remove() }, 'top-right');
     let scale = new maplibregl.ScaleControl({ unit: s.distance === 'mi' ? 'imperial' : 'metric', maxWidth: 140 });
@@ -972,6 +1006,8 @@ export function MapView() {
 
     /** The simulator in front the last time the map looked, to tell where a change came from. */
     let shownMode = untracked(() => mode.value);
+    /** The accident simulator framed its plume since it last came to the front (see framing.ts). */
+    let plumeMovedView = false;
     const disposers = [
       // Water: wave rings, flooded land, the way of the water from a failed dam.
       effect(() => {
@@ -1023,6 +1059,7 @@ export function MapView() {
         const corners = [run.at, tip, destination(tip, run.towardsDeg + 90, side), destination(tip, run.towardsDeg - 90, side), destination(run.at, run.towardsDeg + 90, side), destination(run.at, run.towardsDeg - 90, side)];
         const lngs = corners.map((c) => c.lng);
         const lats = corners.map((c) => c.lat);
+        plumeMovedView = true;
         map.fitBounds(
           [
             [Math.min(...lngs), Math.min(...lats)],
@@ -1126,7 +1163,9 @@ export function MapView() {
         const before = shownMode;
         shownMode = now;
         const current = untracked(() => detonation.value);
-        if (current && framesDetonationOnSwitch(before, now)) untracked(() => fitDetonation(current, false, 1600));
+        const moved = plumeMovedView;
+        if (before === 'accident') plumeMovedView = false;
+        if (current && framesDetonationOnSwitch(before, now, moved)) untracked(() => fitDetonation(current, false, 1600));
       }),
       // At the end of the playback the rest of the fallout unfolds: the view widens with it,
       // and narrows back to the rings when the playback goes back in time.

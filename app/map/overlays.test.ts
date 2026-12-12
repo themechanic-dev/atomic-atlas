@@ -1,7 +1,7 @@
 import type { EffectRing } from '@physics/detonation';
 import type { Point } from 'geojson';
 import { describe, expect, it } from 'vitest';
-import { cloudPathFeatures, inwardAnchor, ringLabelFeatures } from './overlays';
+import { cloudPathFeatures, inwardAnchor, ringLabelAnchor, ringLabelFeatures } from './overlays';
 
 const AT = { lng: 30, lat: 25 };
 const ring = (id: string, radiusM: number): EffectRing => ({ id, radiusM }) as unknown as EffectRing;
@@ -76,5 +76,38 @@ describe("the label at the far end of the cloud's path", () => {
     expect(inwardAnchor(-90)).toBe('left');
     expect(inwardAnchor(450)).toBe('right');
     expect(inwardAnchor(90 - 400)).toBe(inwardAnchor(90 - 40));
+  });
+});
+
+describe('which way a ring label reads on screen', () => {
+  const label = '3rd degree burns · 4.86 km';
+
+  it('reads outwards, away from ground zero, where it fits', () => {
+    expect(ringLabelAnchor(700, 500, label, 1600)).toBe('left'); // east of ground zero: text to the right
+    expect(ringLabelAnchor(300, 500, label, 1600)).toBe('right'); // west: text to the left
+  });
+
+  it('reads inwards when outwards would run off the edge (rings filling a portrait phone, 12/12)', () => {
+    expect(ringLabelAnchor(60, 195, label, 390)).toBe('left');
+    expect(ringLabelAnchor(330, 195, label, 390)).toBe('right');
+  });
+
+  it('takes the side with more room when it fits neither way', () => {
+    const long = 'x'.repeat(60);
+    expect(ringLabelAnchor(40, 160, long, 320)).toBe('left');
+    expect(ringLabelAnchor(280, 160, long, 320)).toBe('right');
+  });
+
+  it('never runs a fitting label off the screen, at any phone width', () => {
+    const textPx = Math.min(label.length * 7.2, 14 * 12.5) + 6.25; // wrapped at 14 em
+    for (const width of [320, 360, 390, 411]) {
+      for (let x = 0; x <= width; x += 5) {
+        const anchor = ringLabelAnchor(x, width / 2, label, width);
+        const fitsSomewhere = x + textPx + 6 <= width || x - textPx - 6 >= 0;
+        if (!fitsSomewhere) continue;
+        if (anchor === 'left') expect(x + textPx + 6).toBeLessThanOrEqual(width);
+        else expect(x - textPx - 6).toBeGreaterThanOrEqual(0);
+      }
+    }
   });
 });
