@@ -2031,3 +2031,40 @@ p {
     align-items: flex-start;
   }
 }
+
+/* WebView 94–110 (Android phones that never update it) has no color-mix(). A declaration with
+   color-mix() and var() then counts as unset, not as skipped: the panels over the map lost their
+   background and the table rows their lines. These are the same colours without the see-through. */
+@supports not (color: color-mix(in srgb, red 50%, transparent)) {
+  .map-hint,
+  .closeup-clock,
+  .closeup-arrow,
+  .closeup-legend,
+  .busy-card {
+    background: var(--surface);
+  }
+
+  /* A dot of the colour inside the ring instead of a pale fill. */
+  .swatch {
+    padding: 3px;
+    background: var(--swatch);
+    background-clip: content-box;
+  }
+
+  .mini-table td {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tag-active {
+    border-color: var(--blue);
+  }
+
+  .tag-estimate {
+    border-color: var(--warn);
+  }
+
+  .maplibregl-ctrl-scale,
+  .maplibregl-ctrl-attrib {
+    background: var(--surface) !important;
+  }
+}

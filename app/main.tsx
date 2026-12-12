@@ -1,5 +1,7 @@
 // Entry point of the web UI. The same bundle runs in Electron, in Capacitor and in a browser.
 
+// First, so that everything after it (the 3D globe's Cesium included) finds what it calls.
+import './polyfills';
 import { render } from 'preact';
 import { initSettings } from './state/settings';
 import { assistantSupported, refreshAssistant } from './state/assistant';
