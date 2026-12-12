@@ -8,8 +8,13 @@ export interface BackPage {
   dispatchEvent(event: Event): boolean;
 }
 
-/** The windows (every Dialog) and the map's point read-out: the things Escape closes. */
-const CLOSABLE = '[role="dialog"], .maplibregl-popup';
+/**
+ * The app's own windows (every Dialog) and the map's point read-out: the things Escape closes.
+ * Only these: libraries keep windows of their own in the page, hidden until asked for, which
+ * Escape does not close. CesiumJS keeps its credits window (role="dialog") there all the time,
+ * and matching it kept Back from ever leaving the app in the globe's tabs (S22, 12/12).
+ */
+export const CLOSABLE = '.dialog-backdrop > [role="dialog"], .maplibregl-popup';
 
 /**
  * Closes what is open on top of the map, the way Escape does, and says whether anything was.
