@@ -34,13 +34,22 @@ export function AssistantDialog({ onClose }: { onClose: () => void }) {
   }, []);
   // A question asked from a result is sent as soon as the assistant is ready, and after the
   // answer being written, if there is one (before, it was dropped then: second review, 12/12).
+  // The effect runs after the frame is drawn, so it reads the answer being written as it is
+  // then, not as it was drawn: a question typed in between would otherwise drop this one.
   const pending = assistantQuestion.value;
   const busy = thinking.value;
   useEffect(() => {
-    if (!pending || !status?.installed || busy) return;
+    if (!pending || !status?.installed || thinking.value) return;
     assistantQuestion.value = null;
     void ask(pending);
   }, [pending, status?.installed, busy]);
+  // Closing the assistant drops a question still waiting: nothing would send it later.
+  useEffect(
+    () => () => {
+      assistantQuestion.value = null;
+    },
+    [],
+  );
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight });
   }, [messages.length, thinking.value, partialAnswer.value]);

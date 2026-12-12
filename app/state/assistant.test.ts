@@ -92,6 +92,18 @@ describe('a cleared conversation', () => {
     expect(a.thinking.value).toBe(false);
   });
 
+  it('drops a question from a result still waiting, on New conversation and on Remove', async () => {
+    const a = await import('./assistant');
+    const ui = await import('./ui');
+    ui.assistantQuestion.value = 'Ask about the blast wave';
+    a.clearConversation();
+    expect(ui.assistantQuestion.value).toBeNull();
+
+    ui.assistantQuestion.value = 'Ask about the blast wave';
+    await a.removeAssistant();
+    expect(ui.assistantQuestion.value).toBeNull();
+  });
+
   it('still shows the error of a question in the conversation on screen', async () => {
     const a = await import('./assistant');
     const asking = a.ask('What does 1 kt mean?');

@@ -65,8 +65,12 @@ function dragPanelDown(event: PointerEvent): void {
 
 export function App() {
   const [dialog, setDialog] = useState<DialogName>(null);
-  // A question asked from a result opens the assistant.
-  if (assistantQuestion.value && dialog !== 'assistant') queueMicrotask(() => setDialog('assistant'));
+  // A question asked from a result opens the assistant, once: closing it while the question
+  // waits for the answer being written does not open it again (second review, 12/12).
+  const question = assistantQuestion.value;
+  useEffect(() => {
+    if (question) setDialog('assistant');
+  }, [question]);
   const open = panelOpen.value;
   const current = mode.value;
   // Once opened, the globe stays loaded; it is only hidden while the map is in front.

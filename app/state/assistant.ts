@@ -9,6 +9,7 @@ import { runTool, stateNote, TOOLS } from '../assistant/tools';
 import { t } from '../i18n';
 import { platform, type AssistantStatus } from '../lib/platform';
 import { settings } from './settings';
+import { assistantQuestion } from './ui';
 import { assistantAnswering, speak, stopVoice } from './voice';
 
 export interface ShownMessage {
@@ -102,6 +103,8 @@ export async function removeAssistant(): Promise<void> {
 
 export function clearConversation(): void {
   conversationNumber++;
+  // A question from a result still waiting belongs to the conversation that was cleared.
+  assistantQuestion.value = null;
   history = [];
   conversation.value = [];
   partialAnswer.value = '';
