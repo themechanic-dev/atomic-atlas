@@ -6,6 +6,7 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebView;
+import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
 
@@ -60,6 +61,25 @@ public class MainActivity extends BridgeActivity {
                 Log.w("AtomicAtlas", "The page renderer stopped (crash: " + crashed + "); starting the page again.");
                 recreate();
                 return true;
+            }
+        });
+        // Back (the button or the gesture) first closes what is open on top of the map: a
+        // window, the point read-out (the page's window.__atomicAtlasBack, app/ui/back.ts).
+        // With nothing open the app goes to the background, keeping the user's setup, as
+        // Android does for apps opened from the home screen, instead of closing.
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                WebView view = bridge == null ? null : bridge.getWebView();
+                if (view == null) {
+                    moveTaskToBack(true);
+                    return;
+                }
+                view.evaluateJavascript(
+                    "(function(){try{return !!(window.__atomicAtlasBack&&window.__atomicAtlasBack());}catch(e){return false;}})()",
+                    closed -> {
+                        if (!"true".equals(closed)) moveTaskToBack(true);
+                    });
             }
         });
     }

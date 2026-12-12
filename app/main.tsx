@@ -8,10 +8,13 @@ import { initSession } from './state/session';
 import { initVoice } from './state/voice';
 import './styles/app.css';
 import { App } from './ui/App';
+import { initBack } from './ui/back';
 
 initSettings();
 initVoice();
 initDownloads();
+// Android's Back closes what is open on top of the map before anything else.
+initBack();
 // Whether the assistant is installed decides if “Ask the assistant” is offered next to results.
 if (assistantSupported()) void refreshAssistant();
 
