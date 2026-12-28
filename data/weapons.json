@@ -449,9 +449,21 @@
         "publisher": "CSIS Missile Threat",
         "date": "2024-04",
         "url": "https://missilethreat.csis.org/missile/rs-28-sarmat/"
+      },
+      {
+        "title": "Ракетный комплекс \"Сармат\" поставили на боевое дежурство",
+        "publisher": "RIA Novosti",
+        "date": "2026-12",
+        "url": "https://ria.ru/20261213/putin-2138072328.html"
+      },
+      {
+        "title": "Putin claims Sarmat ICBM is on combat duty",
+        "publisher": "Janes",
+        "date": "2026-12",
+        "url": "https://www.janes.com/defence-intelligence-insights/defence-news/weapons/putin-claims-sarmat-icbm-is-on-combat-duty"
       }
     ],
-    "note": "Not on combat duty as of May 2026; year is planned. Range cited 10,000-18,000 km; yield estimate 10 x 500 kt."
+    "note": "Russia said on 13 December 2026 that it is on combat duty (statement reported by TASS and RIA Novosti; no independent confirmation yet). As of May 2026 the Nuclear Notebook listed it as not yet deployed. Range cited 10,000-18,000 km; yield estimate 10 x 500 kt."
   },
   {
     "id": "r-36m2-voevoda",
@@ -574,6 +586,52 @@
       }
     ],
     "note": "Hypersonic glide vehicle on converted SS-19 boosters, two regiments at Dombarovsky (Notebook 2026). CSIS: range more than 6,000 km (the December 2018 test flew more than 6,000 km to Kamchatka); speed Mach 20, given as 6.8 km/s in its summary and 6.28 km/s in its text, 6.8 km/s used here; warhead '2 MT option (reported)', from a TASS report."
+  },
+  {
+    "id": "poseidon-2m39",
+    "name": "Poseidon",
+    "designations": [
+      "2M39",
+      "Status-6",
+      "Kanyon"
+    ],
+    "country": "RU",
+    "category": "torpedo",
+    "platform": [
+      "submarine"
+    ],
+    "carrier": "Belgorod, Khabarovsk",
+    "rangeKm": null,
+    "warheadsMax": 1,
+    "mirv": false,
+    "yieldsKt": [
+      2000
+    ],
+    "fissionFraction": null,
+    "year": 2025,
+    "status": "development",
+    "estimate": true,
+    "sources": [
+      {
+        "title": "Poseidon (unmanned underwater vehicle)",
+        "publisher": "Wikipedia",
+        "date": "2026-12",
+        "url": "https://en.wikipedia.org/wiki/Poseidon_(unmanned_underwater_vehicle)"
+      },
+      {
+        "title": "Poseidon Torpedo",
+        "publisher": "H I Sutton, Covert Shores",
+        "date": "2026-12",
+        "url": "https://www.hisutton.com/Poseidon_Torpedo.html"
+      },
+      {
+        "title": "New Details Of Russia's Super-Weapon Submarine 'Khabarovsk'",
+        "publisher": "Naval News",
+        "date": "2026-05",
+        "url": "https://www.navalnews.com/naval-news/2026/05/new-details-of-russias-super-weapon-submarine-khabarovsk/"
+      }
+    ],
+    "note": "A nuclear-powered torpedo, not a missile: it is not shown on the Missiles globe. Its power is speculated at 2 Mt or more (reports cited by Wikipedia). Russia said in October 2025 that it had been tested; carriers are the submarines Belgorod and Khabarovsk."
   },
   {
     "id": "rsm-56-bulava",
@@ -2975,9 +3033,27 @@
         "publisher": "CSIS Missile Threat",
         "date": "2026-01",
         "url": "https://missilethreat.csis.org/missile/oreshnik/"
+      },
+      {
+        "title": "ВС России ударили \"Орешником\" по украинским критическим объектам",
+        "publisher": "RIA Novosti",
+        "date": "2026-01",
+        "url": "https://ria.ru/20260109/oreshnik-2066964395.html"
+      },
+      {
+        "title": "Минобороны России подтвердило удар «Орешником» по Украине",
+        "publisher": "Meduza",
+        "date": "2026-05",
+        "url": "https://meduza.io/news/2026/05/24/minoborony-rossii-podtverdilo-udar-oreshnikom-po-ukraine"
+      },
+      {
+        "title": "Russia deploys hypersonic Oreshnik missiles in Belarus amid Europe tensions",
+        "publisher": "Al Jazeera",
+        "date": "2025-12",
+        "url": "https://www.aljazeera.com/news/2025/12/31/russia-deploys-hypersonic-oreshnik-missiles-in-belarus-amid-europe-tensions"
       }
     ],
-    "note": "Dual-capable; used conventionally in Nov 2024. Notebook 2026: 6 x 250 kt; CSIS: US range estimates 3,500-5,470 km."
+    "note": "Dual-capable; used conventionally against Ukraine in November 2024, again on 9 January 2026 (Russian Ministry of Defence) and on 24 May 2026 (confirmed by both sides). Deployed in Belarus from December 2025. Notebook 2026: 6 x 250 kt; CSIS: US range estimates 3,500-5,470 km."
   },
   {
     "id": "otr-21-tochka",

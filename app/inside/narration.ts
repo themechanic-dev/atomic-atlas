@@ -104,6 +104,10 @@ function allSolid(a: Anatomy): boolean {
 
 const has = (a: Anatomy, kind: AnatomyPart['kind']): boolean => a.parts.some((p) => p.kind === kind);
 
+/** Boosters strapped around a core, and the core they are strapped to. */
+const strapOns = (a: Anatomy): AnatomyPart | undefined => a.parts.find((p) => p.kind === 'stage' && p.on !== undefined);
+const isCore = (a: Anatomy, part: AnatomyPart): boolean => strapOns(a)?.on === part.id;
+
 /** The part's name, as the list and the label on the picture show it. */
 export function partTitle(a: Anatomy, weapon: Weapon, part: AnatomyPart): string {
   switch (part.kind) {
@@ -125,6 +129,7 @@ export function partNote(a: Anatomy, weapon: Weapon, part: AnatomyPart): string 
   const joined = (...bits: Array<string | null | undefined>): string => bits.filter(Boolean).join(' · ');
   switch (part.kind) {
     case 'nose':
+      if (a.template === 'glide') return t('inside.note.nose.glide');
       return t(max > 1 ? 'inside.note.nose' : 'inside.note.nose.one');
     case 'warhead': {
       const bits = max > 1 ? [t('inside.note.built', { n: max })] : [];
@@ -133,12 +138,15 @@ export function partNote(a: Anatomy, weapon: Weapon, part: AnatomyPart): string 
       return bits.join(' · ');
     }
     case 'guidance':
-      return t('inside.note.guidance');
+      return t(a.template === 'torpedo' ? 'inside.note.guidance.torpedo' : 'inside.note.guidance');
     case 'bus':
       return [part.propellant ? t(`inside.fuel.${part.propellant}`) : null, t('inside.note.bus')].filter(Boolean).join(' · ');
     case 'stage': {
       const n = stageNumber(a, part);
       const total = stagesFromTail(a).length;
+      const fuel = part.propellant ? t(`inside.fuel.${part.propellant}`) : null;
+      if (part.on !== undefined) return joined(fuel, t('inside.note.strapped', { n: count(part.count ?? 4, 'f') }));
+      if (isCore(a, part)) return joined(fuel, t('inside.note.core'));
       const role =
         total === 1
           ? t('inside.role.only')
@@ -162,13 +170,19 @@ export function partNote(a: Anatomy, weapon: Weapon, part: AnatomyPart): string 
     case 'engine':
       return joined(part.propellant ? t(`inside.fuel.${part.propellant}`) : null, part.name, t('inside.note.engine'));
     case 'fin':
-      return t(a.template === 'bomb' ? 'inside.note.fin.bomb' : 'inside.note.fin');
+      return t(a.template === 'bomb' ? 'inside.note.fin.bomb' : a.template === 'torpedo' ? 'inside.note.fin.torpedo' : 'inside.note.fin');
     case 'booster':
       return joined(t('inside.fuel.solid'), t('inside.note.booster'));
     case 'casing':
       return t('inside.note.casing');
     case 'parachute':
       return t('inside.note.parachute');
+    case 'glider':
+      return joined(t('inside.note.glider'), yieldRange(weapon.yieldsKt));
+    case 'propulsion':
+      return t('inside.note.propulsion');
+    case 'propeller':
+      return t('inside.note.propeller');
   }
 }
 
@@ -178,17 +192,19 @@ function partSentences(a: Anatomy, weapon: Weapon, part: AnatomyPart): string {
   const one = max === 1;
   switch (part.kind) {
     case 'nose':
+      if (a.template === 'glide') return t('inside.say.nose.glide');
       return t(one ? 'inside.say.nose.one' : 'inside.say.nose');
     case 'warhead': {
       const power = spokenYield(weapon.yieldsKt);
       if (a.template === 'bomb') return t('inside.say.charge', { yield: power });
-      if (a.template === 'cruise') return t('inside.say.warhead.cruise', { yield: power });
+      if (a.template === 'cruise' || a.template === 'torpedo') return t('inside.say.warhead.cruise', { yield: power });
       if (part.inside === undefined) return t('inside.say.warhead.front', { yield: power });
       if (one) return t('inside.say.warhead.one', { yield: power });
       if (today !== null) return t('inside.say.warheads.today', { max: count(max, 'f'), today: count(today, 'f'), yield: power });
       return t('inside.say.warheads', { max: count(max, 'f'), yield: power });
     }
     case 'guidance':
+      if (a.template === 'torpedo') return t('inside.say.guidance.torpedo');
       return t(a.template === 'cruise' ? 'inside.say.guidance.cruise' : 'inside.say.guidance');
     case 'bus':
       return t(`inside.say.bus.${part.propellant ?? 'any'}${one ? '.one' : ''}`);
@@ -199,6 +215,12 @@ function partSentences(a: Anatomy, weapon: Weapon, part: AnatomyPart): string {
       const fuels = new Set(stages.map((s) => s.propellant));
       const lift = t(weapon.platform.includes('silo') ? 'inside.lift.silo' : 'inside.lift.ground');
       const out: string[] = [];
+      if (part.on !== undefined) {
+        out.push(t('inside.say.stage.strapped', { n: count(part.count ?? 4, 'f'), lift }));
+        if (fuels.size === 1 && part.propellant) out.push(t(`inside.say.fuel.both.${part.propellant}`, { n: count(total, 'f') }));
+        return out.join(' ');
+      }
+      if (isCore(a, part)) return t('inside.say.stage.core');
       if (total === 1) {
         out.push(t('inside.say.stage.only', { lift }));
         if (part.propellant) out.push(t(`inside.say.fuel.${part.propellant}`));
@@ -232,6 +254,7 @@ function partSentences(a: Anatomy, weapon: Weapon, part: AnatomyPart): string {
     case 'engine':
       return t('inside.say.engine');
     case 'fin':
+      if (a.template === 'torpedo') return t('inside.say.fin.torpedo');
       return t(a.template === 'bomb' ? (part.style === 'box' ? 'inside.say.fin.box' : 'inside.say.fin.bomb') : 'inside.say.fin');
     case 'booster':
       return t('inside.say.booster');
@@ -239,7 +262,23 @@ function partSentences(a: Anatomy, weapon: Weapon, part: AnatomyPart): string {
       return t('inside.say.casing');
     case 'parachute':
       return t('inside.say.parachute');
+    case 'glider':
+      return t('inside.say.glider', { yield: spokenYield(weapon.yieldsKt) });
+    case 'propulsion':
+      return t(a.template === 'torpedo' ? 'inside.say.propulsion.torpedo' : 'inside.say.propulsion.cruise');
+    case 'propeller':
+      return t('inside.say.propeller');
   }
+}
+
+/** The sentence on its size, leaving out what no source gives. */
+function sizeSentence(a: Anatomy): string {
+  const length = !a.unpublished?.includes('lengthM');
+  const mass = !a.unpublished?.includes('massKg');
+  if (length && mass) return t(a.template === 'glide' ? 'inside.say.size.glide' : 'inside.say.size', { length: spokenLength(a.lengthM), mass: spokenMass(a.massKg) });
+  if (length) return t('inside.say.size.length', { length: spokenLength(a.lengthM) });
+  if (mass) return t('inside.say.size.mass', { mass: spokenMass(a.massKg) });
+  return t('inside.say.size.unknown');
 }
 
 function spokenName(a: Anatomy, weapon: Weapon): string {
@@ -250,7 +289,7 @@ function intro(a: Anatomy, weapon: Weapon, name: string): string {
   const out = [t(`inside.say.intro.${weapon.category}`, { name, from: t(`inside.from.${weapon.country}`) })];
   const where = WHERE.find((p) => weapon.platform.includes(p));
   if (where) out.push(t(`inside.where.${where}${where === 'aircraft' && a.template === 'bomb' ? '.bomb' : ''}`));
-  out.push(t('inside.say.size', { length: spokenLength(a.lengthM), mass: spokenMass(a.massKg) }));
+  out.push(sizeSentence(a));
   out.push(t('inside.say.look'));
   return out.join(' ');
 }
@@ -263,17 +302,23 @@ function outro(a: Anatomy, weapon: Weapon): string {
     items.push(t('inside.say.list.fins'));
     return t('inside.say.outro.bomb', { list: list(items) });
   }
+  if (a.template === 'torpedo') {
+    const items = [t('inside.say.list.guidance'), t('inside.say.list.warhead'), t('inside.say.list.propulsion'), t('inside.say.list.propeller')];
+    return t('inside.say.outro.torpedo', { list: list(items) });
+  }
   if (a.template === 'cruise') {
-    const items = [t('inside.say.list.guidance'), t('inside.say.list.warhead'), t(has(a, 'engine') ? 'inside.say.list.fuel.rocket' : 'inside.say.list.fuel')];
+    const items = [t('inside.say.list.guidance'), t('inside.say.list.warhead')];
+    if (has(a, 'fuel')) items.push(t(has(a, 'engine') ? 'inside.say.list.fuel.rocket' : 'inside.say.list.fuel'));
     if (has(a, 'wing')) items.push(t('inside.say.list.wings'));
-    for (const kind of ['turbine', 'ramjet', 'engine', 'booster'] as const) if (has(a, kind)) items.push(t(`inside.say.list.${kind}`));
+    for (const kind of ['turbine', 'ramjet', 'engine', 'propulsion', 'booster'] as const) if (has(a, kind)) items.push(t(`inside.say.list.${kind}`));
     return t('inside.say.outro', { list: list(items) });
   }
   const stages = stagesFromTail(a).length;
   const items = [stages === 1 ? t('inside.say.list.stage') : t('inside.say.list.stages', { n: count(stages, 'f') })];
   if (a.parts.some((p) => p.kind === 'bus')) items.push(t('inside.say.list.bus'));
   if (a.parts.some((p) => p.kind === 'guidance')) items.push(t('inside.say.list.guidance'));
-  items.push(max === 1 ? t('inside.say.list.warhead') : t('inside.say.list.warheads', { n: count(max, 'f') }));
+  if (a.template === 'glide') items.push(t('inside.say.list.glider'));
+  else items.push(max === 1 ? t('inside.say.list.warhead') : t('inside.say.list.warheads', { n: count(max, 'f') }));
   return t('inside.say.outro', { list: list(items) });
 }
 
@@ -296,18 +341,33 @@ export function tourLines(a: Anatomy, weapon: Weapon): Line[] {
 
 /** The four numbers at the top of the panel. */
 export function headlineFacts(a: Anatomy, weapon: Weapon): Array<{ id: string; value: string; label: string }> {
-  const length = { id: 'length', value: formatDistance(a.lengthM), label: t('inside.fact.length') };
-  const mass = { id: 'mass', value: writtenMass(a.massKg), label: t('inside.fact.mass') };
+  const unknown = t('inside.fact.unpublished');
+  // A glider is shown on its rocket: the sizes are those of the two together.
+  const carrier = a.template === 'glide' ? '.carrier' : '';
+  const length = { id: 'length', value: a.unpublished?.includes('lengthM') ? unknown : formatDistance(a.lengthM), label: t(`inside.fact.length${carrier}`) };
+  const mass = { id: 'mass', value: a.unpublished?.includes('massKg') ? unknown : writtenMass(a.massKg), label: t(`inside.fact.mass${carrier}`) };
+  const width = { id: 'width', value: a.unpublished?.includes('diameterM') ? unknown : formatDistance(a.diameterM, 2), label: t('inside.fact.width') };
   const range = { id: 'range', value: weapon.rangeKm ? formatDistance(weapon.rangeKm * 1000, 2) : '–', label: t('inside.fact.range') };
   const power = { id: 'power', value: yieldRange(weapon.yieldsKt), label: t('inside.fact.power') };
-  if (a.template === 'bomb') return [length, mass, { id: 'width', value: formatDistance(a.diameterM, 2), label: t('inside.fact.width') }, power];
+  if (a.template === 'bomb' || a.template === 'torpedo') return [length, mass, width, power];
   if (a.template === 'cruise') return [length, mass, range, power];
   return [length, mass, range, { id: 'warheads', value: String(Math.max(1, weapon.warheadsMax)), label: t('inside.fact.warheads') }];
 }
 
 /** The note under the drawing: what is simplified, and how. */
 export function footNote(a: Anatomy, weapon: Weapon): string {
-  const bits = [t(a.template === 'bomb' ? 'inside.foot.bomb' : warheadCount(a, weapon).max > 1 ? 'inside.foot' : 'inside.foot.one')];
+  const first =
+    a.template === 'bomb'
+      ? 'inside.foot.bomb'
+      : a.template === 'glide'
+        ? 'inside.foot.glide'
+        : has(a, 'propulsion')
+          ? 'inside.foot.power'
+          : warheadCount(a, weapon).max > 1
+            ? 'inside.foot'
+            : 'inside.foot.one';
+  const bits = [t(first)];
+  if (a.unpublished?.length) bits.push(t(a.unpublished.length === 3 ? 'inside.foot.unpublished' : 'inside.foot.unpublished.some'));
   if (a.drawing === 'diagram') bits.push(t('inside.foot.diagram'));
   if (a.drawing === 'schematic') bits.push(t('inside.foot.schematic'));
   if (a.estimate) bits.push(t('inside.foot.estimate'));

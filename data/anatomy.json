@@ -4415,5 +4415,1490 @@
         ]
       }
     ]
+  },
+  {
+    "id": "agm-86b-alcm",
+    "template": "cruise",
+    "spoken": {
+      "en": "A G M 86 B",
+      "el": "Έι Τζι Εμ ογδόντα έξι Μπι"
+    },
+    "lengthM": 6.32,
+    "diameterM": 0.69,
+    "massKg": 1458,
+    "wingspanM": 3.66,
+    "parts": [
+      {
+        "id": "guidance",
+        "kind": "guidance"
+      },
+      {
+        "id": "warhead",
+        "kind": "warhead"
+      },
+      {
+        "id": "fuel",
+        "kind": "fuel"
+      },
+      {
+        "id": "wings",
+        "kind": "wing",
+        "share": 0,
+        "on": "fuel"
+      },
+      {
+        "id": "turbine",
+        "kind": "turbine",
+        "cycle": "turbofan",
+        "name": "Williams F107-WR-101"
+      },
+      {
+        "id": "fins",
+        "kind": "fin",
+        "share": 0,
+        "on": "turbine"
+      }
+    ],
+    "sources": [
+      {
+        "title": "AGM-86 ALCM",
+        "publisher": "CSIS Missile Threat",
+        "date": "2024-04",
+        "url": "https://missilethreat.csis.org/missile/alcm/",
+        "covers": [
+          "lengthM",
+          "diameterM",
+          "massKg",
+          "engine"
+        ]
+      },
+      {
+        "title": "AGM-86 ALCM",
+        "publisher": "Wikipedia",
+        "date": "2026-12",
+        "url": "https://en.wikipedia.org/wiki/AGM-86_ALCM",
+        "covers": [
+          "wingspanM"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "avangard",
+    "template": "glide",
+    "spoken": {
+      "en": "Avangard",
+      "el": "Αβανγκάρντ"
+    },
+    "lengthM": 24.3,
+    "diameterM": 2.5,
+    "massKg": 105600,
+    "parts": [
+      {
+        "id": "nose",
+        "kind": "nose"
+      },
+      {
+        "id": "glider",
+        "kind": "glider",
+        "share": 0,
+        "inside": "nose"
+      },
+      {
+        "id": "guidance",
+        "kind": "guidance"
+      },
+      {
+        "id": "stage2",
+        "kind": "stage",
+        "propellant": "liquid"
+      },
+      {
+        "id": "stage1",
+        "kind": "stage",
+        "propellant": "liquid"
+      },
+      {
+        "id": "nozzle",
+        "kind": "nozzle"
+      }
+    ],
+    "estimate": true,
+    "sources": [
+      {
+        "title": "UR-100 (SS-19)",
+        "publisher": "CSIS Missile Threat",
+        "date": "2024-04",
+        "url": "https://missilethreat.csis.org/missile/ss-19/",
+        "covers": [
+          "lengthM",
+          "diameterM",
+          "massKg",
+          "stages"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "kh-102",
+    "template": "cruise",
+    "spoken": {
+      "en": "K H 102",
+      "el": "Χα εκατόν δύο"
+    },
+    "lengthM": 7.45,
+    "diameterM": 0.51,
+    "massKg": 2400,
+    "parts": [
+      {
+        "id": "guidance",
+        "kind": "guidance"
+      },
+      {
+        "id": "warhead",
+        "kind": "warhead"
+      },
+      {
+        "id": "fuel",
+        "kind": "fuel"
+      },
+      {
+        "id": "wings",
+        "kind": "wing",
+        "share": 0,
+        "on": "fuel"
+      },
+      {
+        "id": "turbine",
+        "kind": "turbine",
+        "cycle": "turbofan",
+        "name": "TRDD-50A"
+      },
+      {
+        "id": "fins",
+        "kind": "fin",
+        "share": 0,
+        "on": "turbine"
+      }
+    ],
+    "estimate": true,
+    "sources": [
+      {
+        "title": "Kh-101 / Kh-102",
+        "publisher": "CSIS Missile Threat",
+        "date": "2024-04",
+        "url": "https://missilethreat.csis.org/missile/kh-101-kh-102/",
+        "covers": [
+          "lengthM",
+          "diameterM",
+          "engine"
+        ]
+      },
+      {
+        "title": "Kh-101",
+        "publisher": "Wikipedia",
+        "date": "2026-12",
+        "url": "https://en.wikipedia.org/wiki/Kh-101",
+        "covers": [
+          "massKg"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "df-26",
+    "template": "ballistic",
+    "spoken": {
+      "en": "D F 26",
+      "el": "Ντι Εφ είκοσι έξι"
+    },
+    "lengthM": 14.0,
+    "diameterM": 1.4,
+    "massKg": 20000,
+    "parts": [
+      {
+        "id": "warhead",
+        "kind": "warhead"
+      },
+      {
+        "id": "guidance",
+        "kind": "guidance"
+      },
+      {
+        "id": "stage2",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "stage1",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "nozzle",
+        "kind": "nozzle"
+      }
+    ],
+    "sources": [
+      {
+        "title": "DF-26",
+        "publisher": "CSIS Missile Threat",
+        "date": "2024-04",
+        "url": "https://missilethreat.csis.org/missile/dong-feng-26-df-26/",
+        "covers": [
+          "lengthM",
+          "diameterM",
+          "massKg",
+          "stages"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "jl-2",
+    "template": "ballistic",
+    "spoken": {
+      "en": "J L 2",
+      "el": "Τζέι Ελ δύο"
+    },
+    "lengthM": 13.0,
+    "diameterM": 2.0,
+    "massKg": 42000,
+    "parts": [
+      {
+        "id": "nose",
+        "kind": "nose"
+      },
+      {
+        "id": "warheads",
+        "kind": "warhead",
+        "share": 0,
+        "inside": "nose"
+      },
+      {
+        "id": "guidance",
+        "kind": "guidance"
+      },
+      {
+        "id": "stage3",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "stage2",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "stage1",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "nozzle",
+        "kind": "nozzle"
+      }
+    ],
+    "sources": [
+      {
+        "title": "JL-2",
+        "publisher": "CSIS Missile Threat",
+        "date": "2024-04",
+        "url": "https://missilethreat.csis.org/missile/jl-2/",
+        "covers": [
+          "lengthM",
+          "diameterM",
+          "massKg",
+          "stages"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "jl-3",
+    "template": "ballistic",
+    "spoken": {
+      "en": "J L 3",
+      "el": "Τζέι Ελ τρία"
+    },
+    "lengthM": 13.0,
+    "diameterM": 2.0,
+    "massKg": 42000,
+    "parts": [
+      {
+        "id": "nose",
+        "kind": "nose"
+      },
+      {
+        "id": "warheads",
+        "kind": "warhead",
+        "share": 0,
+        "inside": "nose"
+      },
+      {
+        "id": "guidance",
+        "kind": "guidance"
+      },
+      {
+        "id": "stage3",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "stage2",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "stage1",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "nozzle",
+        "kind": "nozzle"
+      }
+    ],
+    "estimate": true,
+    "unpublished": [
+      "lengthM",
+      "diameterM",
+      "massKg"
+    ],
+    "sources": [
+      {
+        "title": "JL-3",
+        "publisher": "Wikipedia",
+        "date": "2026-12",
+        "url": "https://en.wikipedia.org/wiki/JL-3",
+        "covers": [
+          "stages"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "shaheen-iii",
+    "template": "ballistic",
+    "spoken": {
+      "en": "Shaheen 3",
+      "el": "Σαχίν τρία"
+    },
+    "lengthM": 19.3,
+    "diameterM": 1.4,
+    "massKg": 26000,
+    "parts": [
+      {
+        "id": "nose",
+        "kind": "nose"
+      },
+      {
+        "id": "warheads",
+        "kind": "warhead",
+        "share": 0,
+        "inside": "nose"
+      },
+      {
+        "id": "guidance",
+        "kind": "guidance"
+      },
+      {
+        "id": "stage2",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "stage1",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "nozzle",
+        "kind": "nozzle"
+      }
+    ],
+    "unpublished": [
+      "massKg"
+    ],
+    "sources": [
+      {
+        "title": "Shaheen 3",
+        "publisher": "CSIS Missile Threat",
+        "date": "2024-04",
+        "url": "https://missilethreat.csis.org/missile/shaheen-3/",
+        "covers": [
+          "lengthM",
+          "diameterM",
+          "stages"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hwasong-12",
+    "template": "ballistic",
+    "spoken": {
+      "en": "Hwasong 12",
+      "el": "Χουασόνγκ δώδεκα"
+    },
+    "lengthM": 17.4,
+    "diameterM": 1.65,
+    "massKg": 24700,
+    "parts": [
+      {
+        "id": "warhead",
+        "kind": "warhead"
+      },
+      {
+        "id": "guidance",
+        "kind": "guidance"
+      },
+      {
+        "id": "stage1",
+        "kind": "stage",
+        "propellant": "liquid"
+      },
+      {
+        "id": "nozzle",
+        "kind": "nozzle"
+      }
+    ],
+    "estimate": true,
+    "sources": [
+      {
+        "title": "Hwasong-12",
+        "publisher": "CSIS Missile Threat",
+        "date": "2024-04",
+        "url": "https://missilethreat.csis.org/missile/hwasong-12/",
+        "covers": [
+          "lengthM",
+          "diameterM",
+          "stages"
+        ]
+      },
+      {
+        "title": "Hwasong-12",
+        "publisher": "Wikipedia",
+        "date": "2026-12",
+        "url": "https://en.wikipedia.org/wiki/Hwasong-12",
+        "covers": [
+          "massKg"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pukguksong-2",
+    "template": "ballistic",
+    "spoken": {
+      "en": "Pukguksong 2",
+      "el": "Πουκγκούκσονγκ δύο"
+    },
+    "lengthM": 9.0,
+    "diameterM": 1.5,
+    "massKg": 17000,
+    "parts": [
+      {
+        "id": "warhead",
+        "kind": "warhead"
+      },
+      {
+        "id": "guidance",
+        "kind": "guidance"
+      },
+      {
+        "id": "stage2",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "stage1",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "nozzle",
+        "kind": "nozzle"
+      }
+    ],
+    "unpublished": [
+      "massKg"
+    ],
+    "sources": [
+      {
+        "title": "Pukkuksong-2",
+        "publisher": "CSIS Missile Threat",
+        "date": "2024-04",
+        "url": "https://missilethreat.csis.org/missile/pukkuksong-2/",
+        "covers": [
+          "lengthM",
+          "diameterM",
+          "stages"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "polaris-a3",
+    "template": "ballistic",
+    "spoken": {
+      "en": "Polaris A 3",
+      "el": "Πολάρις Α τρία"
+    },
+    "lengthM": 9.86,
+    "diameterM": 1.37,
+    "massKg": 16200,
+    "parts": [
+      {
+        "id": "nose",
+        "kind": "nose"
+      },
+      {
+        "id": "warheads",
+        "kind": "warhead",
+        "share": 0,
+        "inside": "nose"
+      },
+      {
+        "id": "guidance",
+        "kind": "guidance"
+      },
+      {
+        "id": "stage2",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "stage1",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "nozzle",
+        "kind": "nozzle"
+      }
+    ],
+    "sources": [
+      {
+        "title": "Lockheed UGM-27 Polaris",
+        "publisher": "Designation-Systems.net",
+        "date": "2002-06",
+        "url": "https://www.designation-systems.net/dusrm/m-27.html",
+        "covers": [
+          "lengthM",
+          "diameterM",
+          "massKg",
+          "stages"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "polaris-a3t-uk",
+    "template": "ballistic",
+    "spoken": {
+      "en": "Polaris A 3 T",
+      "el": "Πολάρις Α τρία Τι"
+    },
+    "lengthM": 9.86,
+    "diameterM": 1.37,
+    "massKg": 16200,
+    "parts": [
+      {
+        "id": "nose",
+        "kind": "nose"
+      },
+      {
+        "id": "warheads",
+        "kind": "warhead",
+        "share": 0,
+        "inside": "nose"
+      },
+      {
+        "id": "guidance",
+        "kind": "guidance"
+      },
+      {
+        "id": "stage2",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "stage1",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "nozzle",
+        "kind": "nozzle"
+      }
+    ],
+    "sources": [
+      {
+        "title": "Lockheed UGM-27 Polaris",
+        "publisher": "Designation-Systems.net",
+        "date": "2002-06",
+        "url": "https://www.designation-systems.net/dusrm/m-27.html",
+        "covers": [
+          "lengthM",
+          "diameterM",
+          "massKg",
+          "stages"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "b41",
+    "template": "bomb",
+    "spoken": {
+      "en": "B 41",
+      "el": "Μπι σαράντα ένα"
+    },
+    "lengthM": 3.759,
+    "diameterM": 1.321,
+    "massKg": 4840,
+    "parts": [
+      {
+        "id": "case",
+        "kind": "casing",
+        "shape": "round"
+      },
+      {
+        "id": "charge",
+        "kind": "warhead",
+        "share": 0,
+        "inside": "case"
+      },
+      {
+        "id": "parachute",
+        "kind": "parachute"
+      },
+      {
+        "id": "tail",
+        "kind": "fin",
+        "style": "cross"
+      }
+    ],
+    "sources": [
+      {
+        "title": "Complete List of All U.S. Nuclear Weapons",
+        "publisher": "Nuclear Weapon Archive",
+        "date": "2006-10",
+        "url": "https://nuclearweaponarchive.org/Usa/Weapons/Allbombs.html",
+        "covers": [
+          "lengthM",
+          "diameterM",
+          "massKg",
+          "parachute"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "b28",
+    "template": "bomb",
+    "spoken": {
+      "en": "B 28",
+      "el": "Μπι είκοσι οκτώ"
+    },
+    "lengthM": 3.683,
+    "diameterM": 0.559,
+    "massKg": 1066,
+    "parts": [
+      {
+        "id": "case",
+        "kind": "casing",
+        "shape": "ogive"
+      },
+      {
+        "id": "charge",
+        "kind": "warhead",
+        "share": 0,
+        "inside": "case"
+      },
+      {
+        "id": "parachute",
+        "kind": "parachute"
+      },
+      {
+        "id": "tail",
+        "kind": "fin",
+        "style": "cross"
+      }
+    ],
+    "sources": [
+      {
+        "title": "B28 nuclear bomb",
+        "publisher": "Wikipedia",
+        "date": "2026-12",
+        "url": "https://en.wikipedia.org/wiki/B28_nuclear_bomb",
+        "covers": [
+          "lengthM",
+          "diameterM",
+          "massKg"
+        ]
+      },
+      {
+        "title": "Complete List of All U.S. Nuclear Weapons",
+        "publisher": "Nuclear Weapon Archive",
+        "date": "2006-10",
+        "url": "https://nuclearweaponarchive.org/Usa/Weapons/Allbombs.html",
+        "covers": [
+          "parachute"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "r-7",
+    "template": "ballistic",
+    "spoken": {
+      "en": "R 7",
+      "el": "Ερ εφτά"
+    },
+    "lengthM": 37.0,
+    "diameterM": 10.3,
+    "massKg": 280000,
+    "parts": [
+      {
+        "id": "nose",
+        "kind": "nose"
+      },
+      {
+        "id": "warheads",
+        "kind": "warhead",
+        "share": 0,
+        "inside": "nose"
+      },
+      {
+        "id": "core",
+        "kind": "stage",
+        "propellant": "liquid",
+        "name": "RD-108"
+      },
+      {
+        "id": "boosters",
+        "kind": "stage",
+        "propellant": "liquid",
+        "name": "RD-107",
+        "on": "core",
+        "count": 4
+      }
+    ],
+    "sources": [
+      {
+        "title": "R-7 Semyorka",
+        "publisher": "Wikipedia",
+        "date": "2026-12",
+        "url": "https://en.wikipedia.org/wiki/R-7_Semyorka",
+        "covers": [
+          "lengthM",
+          "diameterM",
+          "massKg",
+          "stages"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "9m729",
+    "template": "cruise",
+    "spoken": {
+      "en": "9 M 729",
+      "el": "Εννέα Εμ εφτά δύο εννέα"
+    },
+    "lengthM": 7.0,
+    "diameterM": 0.514,
+    "massKg": 1700,
+    "parts": [
+      {
+        "id": "guidance",
+        "kind": "guidance"
+      },
+      {
+        "id": "warhead",
+        "kind": "warhead"
+      },
+      {
+        "id": "fuel",
+        "kind": "fuel"
+      },
+      {
+        "id": "wings",
+        "kind": "wing",
+        "share": 0,
+        "on": "fuel"
+      },
+      {
+        "id": "turbine",
+        "kind": "turbine"
+      },
+      {
+        "id": "fins",
+        "kind": "fin",
+        "share": 0,
+        "on": "turbine"
+      },
+      {
+        "id": "booster",
+        "kind": "booster",
+        "propellant": "solid"
+      }
+    ],
+    "estimate": true,
+    "unpublished": [
+      "massKg"
+    ],
+    "sources": [
+      {
+        "title": "SSC-8 (Novator 9M729)",
+        "publisher": "CSIS Missile Threat",
+        "date": "2024-04",
+        "url": "https://missilethreat.csis.org/missile/ssc-8-novator-9m729/",
+        "covers": [
+          "lengthM",
+          "diameterM"
+        ]
+      },
+      {
+        "title": "Novator 9M729",
+        "publisher": "Wikipedia",
+        "date": "2026-12",
+        "url": "https://en.wikipedia.org/wiki/Novator_9M729",
+        "covers": [
+          "engine"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "oreshnik",
+    "template": "ballistic",
+    "spoken": {
+      "en": "Oreshnik",
+      "el": "Ορέσνικ"
+    },
+    "lengthM": 12.0,
+    "diameterM": 1.8,
+    "massKg": 36000,
+    "parts": [
+      {
+        "id": "nose",
+        "kind": "nose"
+      },
+      {
+        "id": "warheads",
+        "kind": "warhead",
+        "share": 0,
+        "inside": "nose"
+      },
+      {
+        "id": "guidance",
+        "kind": "guidance"
+      },
+      {
+        "id": "stage2",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "stage1",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "nozzle",
+        "kind": "nozzle"
+      }
+    ],
+    "estimate": true,
+    "unpublished": [
+      "lengthM",
+      "diameterM",
+      "massKg"
+    ],
+    "sources": [
+      {
+        "title": "Oreshnik",
+        "publisher": "CSIS Missile Threat",
+        "date": "2024-04",
+        "url": "https://missilethreat.csis.org/missile/oreshnik/",
+        "covers": [
+          "stages"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "blue-danube",
+    "template": "bomb",
+    "spoken": {
+      "en": "Blue Danube",
+      "el": "Μπλου Ντάνιουμπ"
+    },
+    "lengthM": 7.315,
+    "diameterM": 1.6,
+    "massKg": 4500,
+    "parts": [
+      {
+        "id": "case",
+        "kind": "casing",
+        "shape": "round"
+      },
+      {
+        "id": "charge",
+        "kind": "warhead",
+        "share": 0,
+        "inside": "case"
+      },
+      {
+        "id": "tail",
+        "kind": "fin",
+        "style": "cross"
+      }
+    ],
+    "unpublished": [
+      "diameterM",
+      "massKg"
+    ],
+    "sources": [
+      {
+        "title": "History of the British Nuclear Arsenal",
+        "publisher": "Nuclear Weapon Archive",
+        "date": "2002-04",
+        "url": "https://nuclearweaponarchive.org/Uk/UKArsenalDev.html",
+        "covers": [
+          "lengthM"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "an-52",
+    "template": "bomb",
+    "spoken": {
+      "en": "A N 52",
+      "el": "Α Εν πενήντα δύο"
+    },
+    "lengthM": 4.2,
+    "diameterM": 0.6,
+    "massKg": 455,
+    "parts": [
+      {
+        "id": "case",
+        "kind": "casing",
+        "shape": "ogive"
+      },
+      {
+        "id": "charge",
+        "kind": "warhead",
+        "share": 0,
+        "inside": "case"
+      },
+      {
+        "id": "tail",
+        "kind": "fin",
+        "style": "cross"
+      }
+    ],
+    "sources": [
+      {
+        "title": "France's Nuclear Weapons: Development of the French Arsenal",
+        "publisher": "Nuclear Weapon Archive",
+        "date": "2001-05",
+        "url": "https://nuclearweaponarchive.org/France/FranceArsenalDev.html",
+        "covers": [
+          "lengthM",
+          "diameterM",
+          "massKg"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "df-3a",
+    "template": "ballistic",
+    "spoken": {
+      "en": "D F 3 A",
+      "el": "Ντι Εφ τρία Α"
+    },
+    "lengthM": 24.0,
+    "diameterM": 2.25,
+    "massKg": 64000,
+    "parts": [
+      {
+        "id": "warhead",
+        "kind": "warhead"
+      },
+      {
+        "id": "guidance",
+        "kind": "guidance"
+      },
+      {
+        "id": "stage1",
+        "kind": "stage",
+        "propellant": "liquid"
+      },
+      {
+        "id": "nozzle",
+        "kind": "nozzle"
+      }
+    ],
+    "unpublished": [
+      "diameterM",
+      "massKg"
+    ],
+    "sources": [
+      {
+        "title": "DF-3A",
+        "publisher": "Wikipedia",
+        "date": "2026-12",
+        "url": "https://en.wikipedia.org/wiki/DF-3A",
+        "covers": [
+          "lengthM",
+          "stages"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "df-31b",
+    "template": "ballistic",
+    "spoken": {
+      "en": "D F 31 B",
+      "el": "Ντι Εφ τριάντα ένα Μπι"
+    },
+    "lengthM": 14.5,
+    "diameterM": 2.0,
+    "massKg": 42000,
+    "parts": [
+      {
+        "id": "nose",
+        "kind": "nose"
+      },
+      {
+        "id": "warheads",
+        "kind": "warhead",
+        "share": 0,
+        "inside": "nose"
+      },
+      {
+        "id": "guidance",
+        "kind": "guidance"
+      },
+      {
+        "id": "stage3",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "stage2",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "stage1",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "nozzle",
+        "kind": "nozzle"
+      }
+    ],
+    "estimate": true,
+    "sources": [
+      {
+        "title": "DF-31 (Dong Feng-31)",
+        "publisher": "CSIS Missile Threat",
+        "date": "2024-04",
+        "url": "https://missilethreat.csis.org/missile/df-31/",
+        "covers": [
+          "lengthM",
+          "diameterM",
+          "massKg",
+          "stages"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "jl-1",
+    "template": "ballistic",
+    "spoken": {
+      "en": "J L 1",
+      "el": "Τζέι Ελ ένα"
+    },
+    "lengthM": 10.7,
+    "diameterM": 1.4,
+    "massKg": 14700,
+    "parts": [
+      {
+        "id": "nose",
+        "kind": "nose"
+      },
+      {
+        "id": "warheads",
+        "kind": "warhead",
+        "share": 0,
+        "inside": "nose"
+      },
+      {
+        "id": "guidance",
+        "kind": "guidance"
+      },
+      {
+        "id": "stage2",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "stage1",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "nozzle",
+        "kind": "nozzle"
+      }
+    ],
+    "estimate": true,
+    "sources": [
+      {
+        "title": "JL-1",
+        "publisher": "Wikipedia",
+        "date": "2026-12",
+        "url": "https://en.wikipedia.org/wiki/JL-1",
+        "covers": [
+          "lengthM",
+          "diameterM",
+          "massKg",
+          "stages"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "agni-iv",
+    "template": "ballistic",
+    "spoken": {
+      "en": "Agni 4",
+      "el": "Άγκνι τέσσερα"
+    },
+    "lengthM": 20.0,
+    "diameterM": 1.0,
+    "massKg": 17000,
+    "parts": [
+      {
+        "id": "nose",
+        "kind": "nose"
+      },
+      {
+        "id": "warheads",
+        "kind": "warhead",
+        "share": 0,
+        "inside": "nose"
+      },
+      {
+        "id": "guidance",
+        "kind": "guidance"
+      },
+      {
+        "id": "stage2",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "stage1",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "nozzle",
+        "kind": "nozzle"
+      }
+    ],
+    "unpublished": [
+      "diameterM"
+    ],
+    "sources": [
+      {
+        "title": "Agni-IV",
+        "publisher": "CSIS Missile Threat",
+        "date": "2024-04",
+        "url": "https://missilethreat.csis.org/missile/agni-4/",
+        "covers": [
+          "lengthM",
+          "massKg",
+          "stages"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "shaheen-ia",
+    "template": "ballistic",
+    "spoken": {
+      "en": "Shaheen 1 A",
+      "el": "Σαχίν ένα Α"
+    },
+    "lengthM": 12.0,
+    "diameterM": 1.0,
+    "massKg": 9500,
+    "parts": [
+      {
+        "id": "warhead",
+        "kind": "warhead"
+      },
+      {
+        "id": "guidance",
+        "kind": "guidance"
+      },
+      {
+        "id": "stage1",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "nozzle",
+        "kind": "nozzle"
+      }
+    ],
+    "estimate": true,
+    "sources": [
+      {
+        "title": "Shaheen-1 (Hatf-4)",
+        "publisher": "CSIS Missile Threat",
+        "date": "2024-04",
+        "url": "https://missilethreat.csis.org/missile/hatf-4/",
+        "covers": [
+          "lengthM",
+          "diameterM",
+          "massKg",
+          "stages"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "babur-3",
+    "template": "cruise",
+    "spoken": {
+      "en": "Babur 3",
+      "el": "Μπαμπούρ τρία"
+    },
+    "lengthM": 6.2,
+    "diameterM": 0.52,
+    "massKg": 1500,
+    "wingspanM": 2.5,
+    "parts": [
+      {
+        "id": "guidance",
+        "kind": "guidance"
+      },
+      {
+        "id": "warhead",
+        "kind": "warhead"
+      },
+      {
+        "id": "fuel",
+        "kind": "fuel"
+      },
+      {
+        "id": "wings",
+        "kind": "wing",
+        "share": 0,
+        "on": "fuel"
+      },
+      {
+        "id": "turbine",
+        "kind": "turbine",
+        "cycle": "turbojet"
+      },
+      {
+        "id": "fins",
+        "kind": "fin",
+        "share": 0,
+        "on": "turbine"
+      },
+      {
+        "id": "booster",
+        "kind": "booster",
+        "propellant": "solid"
+      }
+    ],
+    "estimate": true,
+    "sources": [
+      {
+        "title": "Babur (cruise missile)",
+        "publisher": "Wikipedia",
+        "date": "2026-12",
+        "url": "https://en.wikipedia.org/wiki/Babur_(cruise_missile)",
+        "covers": [
+          "lengthM",
+          "diameterM",
+          "massKg",
+          "engine",
+          "wingspanM"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hwasong-7",
+    "template": "ballistic",
+    "spoken": {
+      "en": "Hwasong 7",
+      "el": "Χουασόνγκ εφτά"
+    },
+    "lengthM": 16.2,
+    "diameterM": 1.36,
+    "massKg": 16500,
+    "parts": [
+      {
+        "id": "warhead",
+        "kind": "warhead"
+      },
+      {
+        "id": "guidance",
+        "kind": "guidance"
+      },
+      {
+        "id": "stage1",
+        "kind": "stage",
+        "propellant": "liquid"
+      },
+      {
+        "id": "nozzle",
+        "kind": "nozzle"
+      }
+    ],
+    "sources": [
+      {
+        "title": "No-dong (Hwasong-7)",
+        "publisher": "CSIS Missile Threat",
+        "date": "2024-04",
+        "url": "https://missilethreat.csis.org/missile/no-dong/",
+        "covers": [
+          "lengthM",
+          "diameterM",
+          "massKg",
+          "stages"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pukguksong-3",
+    "template": "ballistic",
+    "spoken": {
+      "en": "Pukguksong 3",
+      "el": "Πουκγκούκσονγκ τρία"
+    },
+    "lengthM": 8.05,
+    "diameterM": 1.5,
+    "massKg": 15000,
+    "parts": [
+      {
+        "id": "warhead",
+        "kind": "warhead"
+      },
+      {
+        "id": "guidance",
+        "kind": "guidance"
+      },
+      {
+        "id": "stage2",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "stage1",
+        "kind": "stage",
+        "propellant": "solid"
+      },
+      {
+        "id": "nozzle",
+        "kind": "nozzle"
+      }
+    ],
+    "estimate": true,
+    "unpublished": [
+      "massKg"
+    ],
+    "sources": [
+      {
+        "title": "Pukguksong-3",
+        "publisher": "CSIS Missile Threat",
+        "date": "2024-04",
+        "url": "https://missilethreat.csis.org/missile/pukguksong-3/",
+        "covers": [
+          "lengthM",
+          "diameterM",
+          "stages"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "poseidon-2m39",
+    "template": "torpedo",
+    "spoken": {
+      "en": "Poseidon",
+      "el": "Ποσειδών"
+    },
+    "lengthM": 20.0,
+    "diameterM": 2.0,
+    "massKg": 100000,
+    "parts": [
+      {
+        "id": "guidance",
+        "kind": "guidance"
+      },
+      {
+        "id": "warhead",
+        "kind": "warhead"
+      },
+      {
+        "id": "power",
+        "kind": "propulsion"
+      },
+      {
+        "id": "propeller",
+        "kind": "propeller"
+      },
+      {
+        "id": "fins",
+        "kind": "fin",
+        "share": 0,
+        "on": "propeller"
+      }
+    ],
+    "estimate": true,
+    "sources": [
+      {
+        "title": "Poseidon (unmanned underwater vehicle)",
+        "publisher": "Wikipedia",
+        "date": "2026-12",
+        "url": "https://en.wikipedia.org/wiki/Poseidon_(unmanned_underwater_vehicle)",
+        "covers": [
+          "lengthM",
+          "diameterM",
+          "massKg",
+          "engine"
+        ]
+      },
+      {
+        "title": "Poseidon Torpedo",
+        "publisher": "H I Sutton, Covert Shores",
+        "date": "2026-12",
+        "url": "https://www.hisutton.com/Poseidon_Torpedo.html",
+        "covers": [
+          "lengthM",
+          "diameterM"
+        ]
+      }
+    ]
   }
 ]

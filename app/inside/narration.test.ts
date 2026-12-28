@@ -114,6 +114,31 @@ describe('inside narration', () => {
     expect(tourLines(a, w)[4]!.text).toBe('Αυτή είναι λοιπόν ολόκληρη η βόμβα: το περίβλημα, η πυρηνική γόμωση μέσα του και τα πτερύγια της ουράς.');
   });
 
+  it('a glider on its rocket, a torpedo, boosters around a core, and sizes no one has published', () => {
+    const avangard = anatomyById('avangard')!;
+    const av = weaponById(avangard.id)!;
+    expect(tourLines(avangard, av)[0]!.text).toContain('With its rocket, it is 24 metres long');
+    expect(tourLines(avangard, av).at(-1)!.text).toBe('So, that is the whole missile: two stages, the guidance, and the glider with its warhead.');
+    expect(headlineFacts(avangard, av).map((f) => f.label)).toEqual(['length, with rocket', 'weight, with rocket', 'range', 'warheads, max']);
+    expect(footNote(avangard, av)).toContain('The glider and its warhead are shown closed.');
+    const poseidon = anatomyById('poseidon-2m39')!;
+    const po = weaponById(poseidon.id)!;
+    expect(tourLines(poseidon, po)[0]!.text).toBe('This is the Poseidon, a nuclear torpedo from Russia. It is launched from a submarine. It is 20 metres long and weighs 100 tonnes. Let\'s look inside.');
+    expect(partTitle(poseidon, po, poseidon.parts[2]!)).toBe('Nuclear power unit');
+    expect(footNote(poseidon, po)).toContain('The warhead and the power unit are shown closed.');
+    const r7 = anatomyById('r-7')!;
+    const r = weaponById(r7.id)!;
+    expect(partNote(r7, r, r7.parts.find((p) => p.id === 'boosters')!)).toBe('Liquid fuel · four boosters around the core');
+    const oreshnik = anatomyById('oreshnik')!;
+    const o = weaponById(oreshnik.id)!;
+    expect(tourLines(oreshnik, o)[0]!.text).toContain('Its size has not been published.');
+    expect(headlineFacts(oreshnik, o).map((f) => f.value).slice(0, 2)).toEqual(['Unknown', 'Unknown']);
+    inLanguage('el');
+    expect(tourLines(poseidon, po)[0]!.text).toBe('Αυτή είναι η πυρηνική τορπίλη Poseidon, από τη Ρωσία. Εκτοξεύεται από υποβρύχιο. Έχει μήκος 20 μέτρα και ζυγίζει 100 τόνους. Ας δούμε τι έχει μέσα.');
+    expect(partNote(poseidon, po, poseidon.parts[0]!)).toBe('Την οδηγεί κάτω από το νερό');
+    expect(partNote(r7, r, r7.parts.find((p) => p.id === 'boosters')!)).toBe('Υγρό καύσιμο · τέσσερις ενισχυτές γύρω από τον πυρήνα');
+  });
+
   it('says there is no turbine only where every stage burns solid fuel', () => {
     const solid = anatomyById('rt-2pm2-topol-m')!;
     const liquid = anatomyById('rs-28-sarmat')!;

@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import raw from '../../data/anatomy.json';
-import { ANATOMIES, PART_KINDS, STORED_ANATOMIES, insideWeapons, normalizeAnatomy, validateAnatomy, validateStored, type Anatomy } from './anatomy';
+import { ANATOMIES, PART_KINDS, STORED_ANATOMIES, insideWeapons, normalizeAnatomy, templateOf, validateAnatomy, validateStored, type Anatomy } from './anatomy';
 import { WEAPONS } from './catalog';
 
 const copy = (a: Anatomy): Anatomy => JSON.parse(JSON.stringify(a)) as Anatomy;
@@ -25,8 +25,64 @@ describe('anatomy data', () => {
 
   it('allows only the main parts a museum shows', () => {
     expect([...PART_KINDS.ballistic].sort()).toEqual(['bus', 'guidance', 'nose', 'nozzle', 'stage', 'warhead']);
-    expect([...PART_KINDS.cruise].sort()).toEqual(['booster', 'engine', 'fin', 'fuel', 'guidance', 'ramjet', 'turbine', 'warhead', 'wing']);
+    expect([...PART_KINDS.cruise].sort()).toEqual(['booster', 'engine', 'fin', 'fuel', 'guidance', 'propulsion', 'ramjet', 'turbine', 'warhead', 'wing']);
     expect([...PART_KINDS.bomb].sort()).toEqual(['casing', 'fin', 'parachute', 'warhead']);
+    expect([...PART_KINDS.glide].sort()).toEqual(['glider', 'guidance', 'nose', 'nozzle', 'stage']);
+    expect([...PART_KINDS.torpedo].sort()).toEqual(['fin', 'guidance', 'propeller', 'propulsion', 'warhead']);
+  });
+
+  it('a glider is one closed piece under the nose cone, and carries the one warhead', () => {
+    const a = drawing('avangard');
+    expect(a.template).toBe('glide');
+    expect(a.parts.filter((p) => p.kind === 'warhead')).toHaveLength(0);
+    expect(a.parts.find((p) => p.kind === 'glider')).toEqual({ id: 'glider', kind: 'glider', share: 0, inside: 'nose' });
+    for (const field of ['shape', 'name', 'contents', 'count']) {
+      const b = drawing('avangard');
+      (b.parts.find((p) => p.kind === 'glider') as unknown as Record<string, unknown>)[field] = 'x';
+      expect(validateAnatomy(b).join('\n'), field).toMatch(new RegExp(`field ${field} is not allowed on a glider`));
+    }
+    const open = drawing('avangard');
+    open.parts.push({ id: 'w', kind: 'warhead', share: 0, inside: 'nose' } as never);
+    expect(validateAnatomy(open).join('\n')).toMatch(/exactly one warhead part|not allowed in a glide drawing/);
+    const loose = drawing('avangard');
+    delete loose.parts.find((p) => p.kind === 'glider')!.inside;
+    expect(validateAnatomy(loose).join('\n')).toMatch(/one glider, under the nose cone/);
+  });
+
+  it('a nuclear power unit is one closed piece, like a warhead', () => {
+    const a = drawing('poseidon-2m39');
+    expect(a.template).toBe('torpedo');
+    expect(a.parts.map((p) => p.kind)).toEqual(['guidance', 'warhead', 'propulsion', 'propeller', 'fin']);
+    for (const field of ['name', 'propellant', 'contents', 'cycle']) {
+      const b = drawing('poseidon-2m39');
+      (b.parts.find((p) => p.kind === 'propulsion') as unknown as Record<string, unknown>)[field] = 'x';
+      expect(validateAnatomy(b).join('\n'), field).toMatch(new RegExp(`field ${field} is not allowed on a propulsion`));
+    }
+    expect(WEAPONS.find((w) => w.id === a.id)?.rangeKm).toBeNull();
+  });
+
+  it('boosters strapped around a core say how many, and take no length of their own', () => {
+    const r7 = drawing('r-7');
+    const boosters = r7.parts.find((p) => p.on === 'core')!;
+    expect(boosters).toMatchObject({ kind: 'stage', count: 4, share: 0, propellant: 'liquid' });
+    delete boosters.count;
+    expect(validateAnatomy(r7).join('\n')).toMatch(/boosters strapped around a core say how many/);
+    const minute = minuteman();
+    minute.parts.find((p) => p.kind === 'stage')!.count = 2;
+    expect(validateAnatomy(minute).join('\n')).toMatch(/boosters strapped around a core say how many/);
+  });
+
+  it('sizes no source gives are said to be unknown, and need no source', () => {
+    const a = drawing('oreshnik');
+    expect(a.unpublished).toEqual(['lengthM', 'diameterM', 'massKg']);
+    expect(a.drawing).toBe('schematic');
+    expect(validateAnatomy(a)).toEqual([]);
+    const b = drawing('oreshnik');
+    delete b.unpublished;
+    expect(validateAnatomy(b).join('\n')).toMatch(/no source for lengthM/);
+    const c = drawing('oreshnik');
+    c.unpublished = ['range' as never];
+    expect(validateAnatomy(c).join('\n')).toMatch(/unknown unpublished size/);
   });
 
   it('every stored drawing gives its lengths consistently', () => {
@@ -50,7 +106,7 @@ describe('anatomy data', () => {
   it('draws each weapon with the template of its kind', () => {
     for (const a of ANATOMIES) {
       const w = WEAPONS.find((x) => x.id === a.id)!;
-      expect(a.template, a.id).toBe(w.category === 'bomb' ? 'bomb' : w.category === 'cruise' ? 'cruise' : 'ballistic');
+      expect(a.template, a.id).toBe(templateOf(w.category));
     }
     const a = drawing('little-boy');
     a.template = 'cruise';
@@ -159,7 +215,7 @@ describe('anatomy data', () => {
     expect(drawing('asmp-a').parts.some((p) => p.kind === 'ramjet')).toBe(true);
     expect(drawing('rs-28-sarmat').parts.filter((p) => p.kind === 'stage').map((p) => p.propellant)).toEqual(['liquid', 'liquid', 'liquid']);
     expect(drawing('lgm-118-peacekeeper').parts.find((p) => p.kind === 'bus')?.propellant).toBe('liquid');
-    expect(ANATOMIES).toHaveLength(82);
+    expect(ANATOMIES).toHaveLength(109);
   });
 
   it('Minuteman III: published figures', () => {

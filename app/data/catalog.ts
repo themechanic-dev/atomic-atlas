@@ -7,7 +7,7 @@ import scenariosJson from '@data/scenarios.json';
 import weaponsJson from '@data/weapons.json';
 
 export type CountryCode = 'US' | 'RU' | 'SU' | 'GB' | 'FR' | 'CN' | 'IN' | 'PK' | 'IL' | 'KP';
-export type WeaponCategory = 'ICBM' | 'SLBM' | 'IRBM' | 'MRBM' | 'SRBM' | 'cruise' | 'glide' | 'bomb' | 'test';
+export type WeaponCategory = 'ICBM' | 'SLBM' | 'IRBM' | 'MRBM' | 'SRBM' | 'cruise' | 'glide' | 'torpedo' | 'bomb' | 'test';
 export type WeaponStatus = 'active' | 'retired' | 'test' | 'development';
 
 export interface SourceRef {
@@ -66,7 +66,7 @@ export const WEAPONS: Weapon[] = weaponsJson as Weapon[];
 export const PRESETS: PresetScenario[] = scenariosJson as PresetScenario[];
 
 export const COUNTRIES: CountryCode[] = ['US', 'RU', 'SU', 'GB', 'FR', 'CN', 'IN', 'PK', 'IL', 'KP'];
-export const CATEGORIES: WeaponCategory[] = ['ICBM', 'SLBM', 'IRBM', 'MRBM', 'SRBM', 'cruise', 'glide', 'bomb', 'test'];
+export const CATEGORIES: WeaponCategory[] = ['ICBM', 'SLBM', 'IRBM', 'MRBM', 'SRBM', 'cruise', 'glide', 'torpedo', 'bomb', 'test'];
 
 export function weaponById(id: string | null): Weapon | null {
   return id ? (WEAPONS.find((w) => w.id === id) ?? null) : null;

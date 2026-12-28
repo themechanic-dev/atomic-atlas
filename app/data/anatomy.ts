@@ -12,15 +12,20 @@ import { WEAPONS, type SourceRef, type Weapon } from './catalog';
 
 /**
  * How a weapon is drawn: a ballistic missile (stages one above the other), a cruise missile
- * (a small pilotless plane with a jet engine), or a bomb.
+ * (a small pilotless plane with a jet engine), a bomb, a glider on the rocket that carries it,
+ * or a torpedo.
  */
-export type AnatomyTemplate = 'ballistic' | 'cruise' | 'bomb';
+export type AnatomyTemplate = 'ballistic' | 'cruise' | 'bomb' | 'glide' | 'torpedo';
 
 /** The kinds of part a drawing may have, per template. */
 export const PART_KINDS = {
   ballistic: ['nose', 'warhead', 'guidance', 'bus', 'stage', 'nozzle'],
-  cruise: ['guidance', 'warhead', 'fuel', 'wing', 'turbine', 'ramjet', 'engine', 'fin', 'booster'],
+  cruise: ['guidance', 'warhead', 'fuel', 'wing', 'turbine', 'ramjet', 'engine', 'propulsion', 'fin', 'booster'],
   bomb: ['casing', 'warhead', 'parachute', 'fin'],
+  // The glider carries the warhead: one closed piece, under the nose cone of its rocket.
+  glide: ['nose', 'glider', 'guidance', 'stage', 'nozzle'],
+  // The power unit of a nuclear-powered torpedo or missile is one closed piece, like a warhead.
+  torpedo: ['guidance', 'warhead', 'propulsion', 'propeller', 'fin'],
 } as const satisfies Record<AnatomyTemplate, readonly string[]>;
 
 export type PartKind = (typeof PART_KINDS)[AnatomyTemplate][number];
@@ -41,12 +46,12 @@ export interface AnatomyPart {
   share: number;
   /** The part this one is drawn inside (the warheads under the nose cone, the charge in a bomb). */
   inside?: string;
-  /** The part this one is fixed on, outside (the wings and the fins of a cruise missile). */
+  /** The part this one is fixed on, outside (the wings and the fins of a cruise missile, the boosters strapped around a core). */
   on?: string;
   propellant?: Propellant;
   /** Published name of a motor or an engine. */
   name?: string;
-  /** How many (nozzles). */
+  /** How many (nozzles; the boosters strapped around the core of a rocket). */
   count?: number;
   /** The kind of jet engine, where a source names it. */
   cycle?: 'turbofan' | 'turbojet';
@@ -55,6 +60,9 @@ export interface AnatomyPart {
   /** How the tail fins of a bomb are built. */
   style?: FinStyle;
 }
+
+/** The outer sizes of a weapon that a source may not give. */
+export type Size = 'lengthM' | 'diameterM' | 'massKg';
 
 /** The figures a source can stand for. */
 export type Figure = 'lengthM' | 'diameterM' | 'massKg' | 'wingspanM' | 'stages' | 'bus' | 'engine' | 'parachute' | 'warheadsToday' | 'drawing';
@@ -89,6 +97,11 @@ export interface Anatomy {
   drawing?: 'diagram' | 'schematic';
   /** True when a number is an estimate of analysts rather than a published figure; shown on screen. */
   estimate?: boolean;
+  /**
+   * Sizes no source gives. The numbers stored for them only shape the drawing: they are never
+   * shown or said, the panel says "not published" instead, and the drawing is "schematic".
+   */
+  unpublished?: Size[];
   sources: AnatomySource[];
 }
 
@@ -99,8 +112,10 @@ type StoredAnatomy = Omit<Anatomy, 'parts'> & { parts: StoredPart[] };
 /** How long a part of each kind typically is, as a weight among the parts without a published length. */
 const TYPICAL: Record<AnatomyTemplate, Partial<Record<PartKind, number>>> = {
   ballistic: { nose: 0.16, warhead: 0.12, guidance: 0.035, bus: 0.045, nozzle: 0.05 },
-  cruise: { guidance: 0.13, warhead: 0.15, fuel: 0.36, turbine: 0.22, ramjet: 0.3, engine: 0.26, booster: 0.12 },
+  cruise: { guidance: 0.13, warhead: 0.15, fuel: 0.36, turbine: 0.22, ramjet: 0.3, engine: 0.26, propulsion: 0.4, booster: 0.12 },
   bomb: { casing: 0.6, parachute: 0.15, fin: 0.25 },
+  glide: { nose: 0.2, guidance: 0.035, nozzle: 0.05 },
+  torpedo: { guidance: 0.14, warhead: 0.16, propulsion: 0.5, propeller: 0.2 },
 };
 /** Stages from the first up: the first is the longest. */
 const TYPICAL_STAGE = [0.42, 0.26, 0.17, 0.12];
@@ -115,9 +130,10 @@ const attached = (p: { inside?: string; on?: string }): boolean => p.inside !== 
 export function normalizeAnatomy(stored: StoredAnatomy): Anatomy {
   const outer = stored.parts.filter((p) => !attached(p));
   const missing = outer.filter((p) => p.share === undefined);
-  const stagesFromTail = stored.parts.filter((p) => p.kind === 'stage').reverse();
+  // Boosters strapped around a core take no length of their own.
+  const stagesFromTail = stored.parts.filter((p) => p.kind === 'stage' && !attached(p)).reverse();
   const weight = (p: StoredPart): number =>
-    p.kind === 'stage' && stored.template === 'ballistic'
+    p.kind === 'stage' && (stored.template === 'ballistic' || stored.template === 'glide')
       ? TYPICAL_STAGE[Math.min(stagesFromTail.indexOf(p), TYPICAL_STAGE.length - 1)]!
       : (TYPICAL[stored.template][p.kind] ?? 0.1);
   const given = outer.reduce((sum, p) => sum + (p.share ?? 0), 0);
@@ -133,7 +149,9 @@ export function normalizeAnatomy(stored: StoredAnatomy): Anatomy {
     last.share = Math.round((last.share + 1 - parts.filter((p) => !attached(p)).reduce((s, p) => s + p.share, 0)) * 10000) / 10000;
   }
   const out: Anatomy = { ...stored, parts };
-  if (missing.length && !stored.drawing) out.drawing = 'schematic';
+  // Without a published length or width, the drawing can only show the kind of weapon, not its shape.
+  const unsized = stored.unpublished?.some((f) => f !== 'massKg') ?? false;
+  if ((missing.length || unsized) && !stored.drawing) out.drawing = 'schematic';
   return out;
 }
 
@@ -157,8 +175,11 @@ const PART_FIELDS: Record<PartKind, readonly string[]> = {
   warhead: ['id', 'kind', 'share', 'inside'],
   guidance: ['id', 'kind', 'share'],
   bus: ['id', 'kind', 'share', 'propellant', 'name'],
-  stage: ['id', 'kind', 'share', 'propellant', 'name'],
+  stage: ['id', 'kind', 'share', 'propellant', 'name', 'on', 'count'],
   nozzle: ['id', 'kind', 'share', 'count'],
+  glider: ['id', 'kind', 'share', 'inside'],
+  propulsion: ['id', 'kind', 'share'],
+  propeller: ['id', 'kind', 'share'],
   fuel: ['id', 'kind', 'share'],
   wing: ['id', 'kind', 'share', 'on'],
   turbine: ['id', 'kind', 'share', 'name', 'cycle'],
@@ -173,11 +194,26 @@ const PART_FIELDS: Record<PartKind, readonly string[]> = {
 /** Where a part may be drawn inside or on another: the kind of the part, and the kinds of its host. */
 const HOSTS: Partial<Record<PartKind, { inside?: readonly PartKind[]; on?: readonly PartKind[] }>> = {
   warhead: { inside: ['nose', 'casing'] },
-  wing: { on: ['fuel', 'warhead', 'guidance'] },
-  fin: { on: ['turbine', 'ramjet', 'engine', 'fuel', 'booster'] },
+  glider: { inside: ['nose'] },
+  wing: { on: ['fuel', 'warhead', 'guidance', 'propulsion'] },
+  fin: { on: ['turbine', 'ramjet', 'engine', 'propulsion', 'fuel', 'booster', 'propeller'] },
+  stage: { on: ['stage'] },
 };
 
-const ANATOMY_FIELDS = ['id', 'template', 'spoken', 'lengthM', 'diameterM', 'massKg', 'wingspanM', 'upperRatio', 'warheadsToday', 'parts', 'drawing', 'estimate', 'sources'];
+/** The drawing each kind of weapon in the catalogue gets. */
+export function templateOf(category: Weapon['category']): AnatomyTemplate {
+  switch (category) {
+    case 'bomb':
+    case 'cruise':
+    case 'glide':
+    case 'torpedo':
+      return category;
+    default:
+      return 'ballistic';
+  }
+}
+
+const ANATOMY_FIELDS = ['id', 'template', 'spoken', 'lengthM', 'diameterM', 'massKg', 'wingspanM', 'upperRatio', 'warheadsToday', 'parts', 'drawing', 'estimate', 'unpublished', 'sources'];
 
 /** Everything wrong with one drawing; empty when it keeps to the boundary and every figure has a source. */
 export function validateAnatomy(a: Anatomy, weapons: Weapon[] = WEAPONS): string[] {
@@ -193,7 +229,7 @@ export function validateAnatomy(a: Anatomy, weapons: Weapon[] = WEAPONS): string
     return problems;
   }
   if (weapon) {
-    const expected: AnatomyTemplate = weapon.category === 'bomb' ? 'bomb' : weapon.category === 'cruise' ? 'cruise' : 'ballistic';
+    const expected = templateOf(weapon.category);
     if (a.template !== expected) say(`a ${weapon.category} is drawn as ${expected}, not ${a.template}`);
   }
   for (const [field, value] of [['lengthM', a.lengthM], ['diameterM', a.diameterM], ['massKg', a.massKg]] as const) {
@@ -201,7 +237,8 @@ export function validateAnatomy(a: Anatomy, weapons: Weapon[] = WEAPONS): string
   }
   if (a.diameterM >= a.lengthM) say('diameter must be less than the length');
   if (a.wingspanM !== undefined && (a.template !== 'cruise' || !(a.wingspanM > a.diameterM && a.wingspanM < a.lengthM * 1.2))) say('wingspanM out of range');
-  if (a.upperRatio !== undefined && !(a.template === 'ballistic' && a.upperRatio > 0.3 && a.upperRatio <= 1)) say('upperRatio out of range');
+  if (a.upperRatio !== undefined && !((a.template === 'ballistic' || a.template === 'glide') && a.upperRatio > 0.3 && a.upperRatio <= 1)) say('upperRatio out of range');
+  if (a.unpublished !== undefined && (a.unpublished.length === 0 || a.unpublished.some((f) => f !== 'lengthM' && f !== 'diameterM' && f !== 'massKg'))) say('unknown unpublished size');
   if (a.drawing !== undefined && a.drawing !== 'diagram' && a.drawing !== 'schematic') say('unknown drawing note');
   if (a.spoken !== undefined && Object.keys(a.spoken).some((k) => k !== 'en' && k !== 'el')) say('spoken names only in en and el');
   if (a.warheadsToday !== undefined && weapon && !(Number.isInteger(a.warheadsToday) && a.warheadsToday >= 1 && a.warheadsToday < weapon.warheadsMax)) {
@@ -223,6 +260,7 @@ export function validateAnatomy(a: Anatomy, weapons: Weapon[] = WEAPONS): string
     if (!attached(part) && !(part.share > 0)) say(`part ${part.id}: a part of its own needs a length`);
     if (part.propellant !== undefined && part.propellant !== 'solid' && part.propellant !== 'liquid') say(`part ${part.id}: unknown propellant`);
     if (part.count !== undefined && !(Number.isInteger(part.count) && part.count >= 1 && part.count <= 8)) say(`part ${part.id}: count out of range`);
+    if (part.kind === 'stage' && (part.on === undefined) !== (part.count === undefined)) say(`part ${part.id}: boosters strapped around a core say how many, and only they do`);
     if (part.cycle !== undefined && part.cycle !== 'turbofan' && part.cycle !== 'turbojet') say(`part ${part.id}: unknown cycle`);
     if (part.shape !== undefined && !['ogive', 'round', 'blunt', 'egg'].includes(part.shape)) say(`part ${part.id}: unknown shape`);
     if (part.style !== undefined && part.style !== 'cross' && part.style !== 'box') say(`part ${part.id}: unknown style`);
@@ -240,7 +278,8 @@ export function validateAnatomy(a: Anatomy, weapons: Weapon[] = WEAPONS): string
   }
   if (Math.abs(total - 1) > 0.01) say(`shares add up to ${total.toFixed(3)}, not 1`);
   const warheads = a.parts.filter((p) => p.kind === 'warhead');
-  if (warheads.length !== 1) say('exactly one warhead part');
+  // A glider carries its warhead inside it: the glider is the one closed piece drawn.
+  if (a.template === 'glide' ? warheads.length !== 0 : warheads.length !== 1) say('exactly one warhead part');
   const of = (kind: PartKind): AnatomyPart[] => a.parts.filter((p) => p.kind === kind);
   switch (a.template) {
     case 'ballistic': {
@@ -251,16 +290,36 @@ export function validateAnatomy(a: Anatomy, weapons: Weapon[] = WEAPONS): string
       if (w && w.inside === undefined && weapon && weapon.warheadsMax > 1) say('several warheads sit under a nose cone');
       if (of('nose').length > 1 || of('nozzle').length > 1 || of('guidance').length > 1 || of('bus').length > 1) say('one nose, one guidance, one top engine and one set of nozzles at most');
       if (of('stage').some((p) => !p.propellant)) say('every stage needs its propellant');
+      const strapped = of('stage').filter((p) => p.on !== undefined);
+      if (strapped.length > 1) say('one set of boosters strapped around the core at most');
+      if (strapped.length && of('stage').filter((p) => p.on === undefined).length !== 1) say('boosters are strapped around a single core');
+      break;
+    }
+    case 'glide': {
+      if (of('stage').length === 0) say('a glider rides on a rocket with at least one stage');
+      if (of('stage').some((p) => !p.propellant)) say('every stage needs its propellant');
+      if (of('stage').some((p) => p.on !== undefined)) say('no strapped boosters under a glider');
+      if (of('glider').length !== 1 || byId.get(of('glider')[0]!.inside ?? '')?.kind !== 'nose') say('one glider, under the nose cone');
+      if (a.parts[0]?.kind !== 'nose') say('the nose cone is the front of the rocket');
+      if (weapon && weapon.warheadsMax > 1) say('a glider carries one warhead');
+      break;
+    }
+    case 'torpedo': {
+      if (of('propulsion').length !== 1) say('a torpedo has one power unit');
+      if (of('propeller').length !== 1 || a.parts.filter((p) => !attached(p)).at(-1)?.kind !== 'propeller') say('the propeller is at the tail');
+      if (a.parts[0]?.kind !== 'guidance') say('the guidance is at the front of a torpedo');
+      if (warheads[0]?.inside !== undefined) say('the warhead of a torpedo is a section of its own');
       break;
     }
     case 'cruise': {
-      const engines = [...of('turbine'), ...of('ramjet'), ...of('engine')];
-      if (engines.length !== 1) say('a cruise missile has one engine: a turbine, a ramjet or a rocket');
+      const engines = [...of('turbine'), ...of('ramjet'), ...of('engine'), ...of('propulsion')];
+      if (engines.length !== 1) say('a cruise missile has one engine: a turbine, a ramjet, a rocket or a power unit');
       if (of('engine').some((p) => !p.propellant)) say('a rocket engine needs its propellant');
       if (of('booster').some((p) => p.propellant !== 'solid')) say('a booster burns solid fuel');
       if (of('booster').some((p) => a.parts[a.parts.length - 1] !== p)) say('the booster is at the tail');
       if (warheads[0]?.inside !== undefined) say('the warhead of a cruise missile is a section of its own');
-      if (of('fuel').length !== 1) say('a cruise missile has one fuel tank');
+      // One heated by a power unit burns no fuel in flight.
+      if (of('fuel').length !== (of('propulsion').length ? 0 : 1)) say(of('propulsion').length ? 'a missile with a power unit has no fuel tank' : 'a cruise missile has one fuel tank');
       break;
     }
     case 'bomb': {
@@ -272,9 +331,9 @@ export function validateAnatomy(a: Anatomy, weapons: Weapon[] = WEAPONS): string
   }
   // Every figure stands on a source.
   const covered = new Set(a.sources.flatMap((s) => s.covers));
-  const needed: Figure[] = ['lengthM', 'diameterM', 'massKg'];
-  if (a.template === 'ballistic') needed.push('stages');
-  if (a.template === 'cruise') needed.push('engine');
+  const needed: Figure[] = (['lengthM', 'diameterM', 'massKg'] as const).filter((f) => !a.unpublished?.includes(f));
+  if (a.template === 'ballistic' || a.template === 'glide') needed.push('stages');
+  if (a.template === 'cruise' || a.template === 'torpedo') needed.push('engine');
   if (a.parts.some((p) => p.kind === 'bus')) needed.push('bus');
   if (a.parts.some((p) => p.kind === 'parachute')) needed.push('parachute');
   if (a.wingspanM !== undefined) needed.push('wingspanM');

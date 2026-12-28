@@ -86,6 +86,13 @@ const COLOR = {
   bombCut: 0xaab1a6,
   chute: 0xe08a4b,
   chuteBand: 0xe9e4d8,
+  // A glider, a nuclear power unit, a torpedo.
+  glider: 0x34383d,
+  power: 0x2f5560,
+  powerBand: 0xd8b24a,
+  hull: 0x4f5a60,
+  hullCut: 0x9aa6ab,
+  blade: 0xb08d4a,
 };
 
 /** Width of the wedge cut out of each part, towards the viewer (radians). */
@@ -503,8 +510,8 @@ export function createInsideScene(canvas: HTMLCanvasElement, options: InsideScen
     view.mark = { at: new THREE.Vector3(0, (y0 + y1) / 2, 0), reach: r * 0.9 };
   }
 
-  function buildWarheadSection(view: PartView): void {
-    const inner = bodyTube(view);
+  function buildWarheadSection(view: PartView, hull = false): void {
+    const inner = hull ? bodyTube(view, COLOR.hull, COLOR.hullCut) : bodyTube(view);
     const span = view.y1 - view.y0;
     closedCharge(view, Math.min(inner * 0.84, span * 0.34), view.y0 + span * 0.1, view.y1 - span * 0.1);
   }
@@ -655,6 +662,144 @@ export function createInsideScene(canvas: HTMLCanvasElement, options: InsideScen
     plume(view, y0 - span * 0.05, inner * 0.7, span * 2.6, 0xff7a1c, 0.32);
   }
 
+  /**
+   * A nuclear power unit: one closed piece, like a warhead. Nothing inside it is drawn; the
+   * body around it is cut open to show where it sits. A missile has its air intake under it.
+   */
+  function buildClosedPropulsion(view: PartView, intake: boolean): void {
+    const inner = bodyTube(view, intake ? COLOR.airframe : COLOR.hull, intake ? COLOR.airframeCut : COLOR.hullCut);
+    const { y0, y1 } = view;
+    const span = y1 - y0;
+    const r = Math.min(inner * 0.82, span * 0.36);
+    const shell = material(view, COLOR.power, { metal: 0.3, rough: 0.45 });
+    const band = material(view, COLOR.powerBand, { metal: 0.5, rough: 0.4 });
+    const length = Math.max(r * 2.05, span * 0.8);
+    const straight = Math.max(0.001, length - 2 * r);
+    const middle = (y0 + y1) / 2;
+    mesh(view, new THREE.CapsuleGeometry(r, straight, 10, 40), shell, 0, middle, 0);
+    for (const k of [-0.3, 0.3]) mesh(view, new THREE.CylinderGeometry(r * 1.015, r * 1.015, Math.max(0.01, length * 0.04), 40, 1, true), band, 0, middle + straight * k, 0);
+    if (intake) {
+      const scoop = mesh(view, new THREE.BoxGeometry(view.radius * 0.42, span * 0.3, view.radius * 0.7), material(view, COLOR.intake, { rough: 0.6, skin: true }), view.radius * 0.98, y1 - span * 0.2, 0);
+      scoop.rotation.z = 0.08;
+    }
+    view.mark = { at: new THREE.Vector3(0, middle, 0), reach: r * 0.9 };
+  }
+
+  /** The glider under the nose cone: one closed, flat, pointed piece that carries the warhead. */
+  function buildGlider(view: PartView): void {
+    const { y0, y1 } = view;
+    const span = y1 - y0;
+    const r = view.radius * 0.78;
+    const tall = span * 0.78;
+    const base = y0 + span * 0.05;
+    const shell = material(view, COLOR.glider, { metal: 0.3, rough: 0.42 });
+    const stripe = material(view, COLOR.warheadBand, { rough: 0.5 });
+    // A cone flattened from above: a wide, thin, pointed body, as photographs of such gliders show.
+    const profile = [[0, 0], [r, 0], [r * 0.96, tall * 0.06], [r * 0.08, tall * 0.97], [0, tall]].map(([x, y]) => new THREE.Vector2(x, y));
+    const body = mesh(view, hardLathe(profile, 48, 0, Math.PI * 2), shell, 0, base, 0);
+    body.scale.set(1, 1, 0.34);
+    const band = mesh(view, new THREE.CylinderGeometry(r * 0.83, r * 0.87, tall * 0.04, 48, 1, true), stripe, 0, base + tall * 0.17, 0);
+    band.scale.set(1, 1, 0.345);
+    mesh(view, new THREE.CylinderGeometry(view.radius * 0.94, view.radius * 0.94, Math.max(0.02, view.radius * 0.1), 60), material(view, COLOR.plate, { metal: 0.55, rough: 0.4 }), 0, y0 + 0.04, 0);
+    view.mark = { at: new THREE.Vector3(0, base + tall * 0.3, 0), reach: r * 0.7 };
+  }
+
+  /** The rounded front of a torpedo, cut open: what listens and steers, in boxes. */
+  function buildTorpedoNose(view: PartView): void {
+    const { y0, y1 } = view;
+    const r = view.radius;
+    const span = y1 - y0;
+    const wall = Math.max(0.025, r * 0.06);
+    const outside: Array<[number, number]> = [];
+    const inside: Array<[number, number]> = [];
+    for (let i = 0; i <= 24; i++) {
+      const u = i / 24;
+      const y = y0 + u * span;
+      // Straight for the first half, then a full round front.
+      const rr = u < 0.45 ? r : r * Math.sqrt(Math.max(0, 1 - Math.pow((u - 0.45) / 0.55, 2)));
+      outside.push([rr, y]);
+      if (u < 0.96) inside.push([Math.max(rr - wall, 0), y]);
+    }
+    turned(view, [...outside, ...inside.reverse()], material(view, COLOR.hull, { rough: 0.55, skin: true }), material(view, COLOR.hullCut, { metal: 0.4, rough: 0.45 }));
+    const box = material(view, COLOR.box, { metal: 0.3, rough: 0.4 });
+    const gold = material(view, COLOR.gold, { metal: 0.6, rough: 0.35 });
+    for (let i = 0; i < 3; i++) {
+      const w = r * (1.05 - i * 0.22);
+      mesh(view, new THREE.BoxGeometry(w, span * 0.13, w * 0.8), i === 1 ? gold : box, 0, y0 + span * (0.14 + i * 0.2), 0);
+    }
+  }
+
+  /** The tail of a torpedo: the body narrows, and a ring of blades in a duct pushes it through the water. */
+  function buildPropeller(view: PartView): void {
+    const { y0, y1 } = view;
+    const r = view.radius;
+    const span = y1 - y0;
+    const wall = Math.max(0.02, r * 0.05);
+    const outside: Array<[number, number]> = [];
+    const inside: Array<[number, number]> = [];
+    for (let i = 0; i <= 16; i++) {
+      const u = i / 16;
+      const rr = r * (0.42 + 0.58 * Math.pow(u, 0.7));
+      outside.push([rr, y0 + span * 0.25 + u * span * 0.75]);
+      inside.push([Math.max(rr - wall, 0.001), y0 + span * 0.25 + u * span * 0.75]);
+    }
+    turned(view, [...outside, ...inside.reverse()], material(view, COLOR.hull, { rough: 0.55, skin: true }), material(view, COLOR.hullCut, { metal: 0.4, rough: 0.45 }));
+    const metal = material(view, COLOR.metal, { metal: 0.75, rough: 0.35 });
+    const blade = material(view, COLOR.blade, { metal: 0.7, rough: 0.3 });
+    const hub = r * 0.42;
+    const at = y0 + span * 0.16;
+    mesh(view, new THREE.CylinderGeometry(hub * 0.5, hub * 0.75, span * 0.3, 28), metal, 0, at, 0);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      const b = mesh(view, new THREE.BoxGeometry(hub * 1.2, span * 0.07, hub * 0.22), blade, Math.sin(a) * hub * 0.95, at, Math.cos(a) * hub * 0.95);
+      b.rotation.set(0.45, a + Math.PI / 2, 0, 'YXZ');
+    }
+    // The duct around the blades.
+    turned(view, tube(hub * 1.75, y0, y0 + span * 0.3, Math.max(0.015, hub * 0.12)), material(view, COLOR.engineCase, { metal: 0.55, rough: 0.4, skin: true }), material(view, COLOR.disc, { metal: 0.6, rough: 0.35 }));
+    view.mark = { at: new THREE.Vector3(0, at, 0), reach: hub * 1.6 };
+  }
+
+  /** Meshes a builder adds, moved off the axis: a booster strapped beside the core. */
+  function beside(view: PartView, x: number, z: number, draw: () => void): void {
+    const before = view.group.children.length;
+    draw();
+    for (const child of view.group.children.slice(before)) {
+      child.position.x += x;
+      child.position.z += z;
+    }
+  }
+
+  /** Boosters strapped around the core: each a long cone that narrows to its top, cut open the same way. */
+  function buildStrapOns(view: PartView, count: number): number {
+    const { y0, y1 } = view;
+    const core = view.radius;
+    const span = y1 - y0;
+    const rb = core * 0.92;
+    const tall = span * 0.6;
+    const out = core + rb * 0.96;
+    const wall = Math.max(0.02, rb * 0.05);
+    for (let i = 0; i < count; i++) {
+      const a = Math.PI / 4 + (i * Math.PI * 2) / count;
+      beside(view, Math.sin(a) * out, Math.cos(a) * out, () => {
+        const skin = material(view, COLOR.skin, { rough: 0.5, skin: true });
+        const cut = material(view, COLOR.cut, { metal: 0.5, rough: 0.4 });
+        const outside: Array<[number, number]> = [];
+        const inside: Array<[number, number]> = [];
+        for (let k = 0; k <= 12; k++) {
+          const u = k / 12;
+          const rr = u < 0.55 ? rb * (1 - u * 0.25) : rb * (0.86 - (u - 0.55) * 1.7);
+          outside.push([Math.max(rr, 0.001), y0 + u * tall]);
+          inside.push([Math.max(rr - wall, 0.001), y0 + u * tall]);
+        }
+        turned(view, [...outside, ...inside.reverse()], skin, cut);
+        liquidTanks(view, rb * 0.82 - wall, y0 + tall * 0.04, y0 + tall * 0.62);
+        nozzle(view, 0, 0, y0, rb * 0.42, material(view, COLOR.metal, { metal: 0.75, rough: 0.35 }));
+      });
+      if (i === 0) view.mark = { at: new THREE.Vector3(Math.sin(a) * out, y0 + tall * 0.35, Math.cos(a) * out), reach: rb * 0.8 };
+    }
+    return out + rb;
+  }
+
   // --- bombs ------------------------------------------------------------------------------------
 
   /** The outline of a bomb's case from its back (u = 0) to its nose (u = 1), as a share of the radius. */
@@ -773,8 +918,10 @@ export function createInsideScene(canvas: HTMLCanvasElement, options: InsideScen
     clear();
     length = anatomy.lengthM;
     const r1 = anatomy.diameterM / 2;
-    const ballistic = anatomy.template === 'ballistic';
-    const ratio = ballistic ? (anatomy.upperRatio ?? 1) : 1;
+    const ballistic = anatomy.template === 'ballistic' || anatomy.template === 'glide';
+    // Boosters strapped around a core: the core is drawn narrow, as in photographs of such rockets.
+    const strapped = anatomy.parts.some((p) => p.kind === 'stage' && p.on !== undefined);
+    const ratio = strapped ? 0.29 : ballistic ? (anatomy.upperRatio ?? 1) : 1;
     const upper = r1 * ratio;
     radius = r1;
     // From the tail up: each part takes its share of the length.
@@ -787,7 +934,7 @@ export function createInsideScene(canvas: HTMLCanvasElement, options: InsideScen
       if (part.inside || part.on) continue;
       const span = part.share * length;
       const number = stages.indexOf(part) + 1;
-      const wide = !ballistic || part.kind === 'nozzle' || (part.kind === 'stage' && number === 1);
+      const wide = !ballistic || (part.kind === 'nozzle' && !strapped) || (part.kind === 'stage' && number === 1);
       placed.set(part.id, view(part, y, y + span, wide ? r1 : upper));
       y += span;
     }
@@ -817,13 +964,24 @@ export function createInsideScene(canvas: HTMLCanvasElement, options: InsideScen
       if (part.on && host && fixed) fixed.apart = host.apart;
     }
     const wingspan = anatomy.wingspanM ?? Math.min(anatomy.diameterM * 5, length * 0.62);
+    let around = 0;
     for (const part of anatomy.parts) {
       const v = placed.get(part.id);
       if (!v) continue;
       const host = placed.get(part.inside ?? part.on ?? '');
       switch (part.kind) {
         case 'stage':
-          buildStage(v, stages.indexOf(part) + 1, upper, ratio);
+          if (part.on) around = buildStrapOns(v, part.count ?? 4);
+          else buildStage(v, stages.indexOf(part) + 1, upper, strapped ? 1 : ratio);
+          break;
+        case 'glider':
+          buildGlider(v);
+          break;
+        case 'propulsion':
+          buildClosedPropulsion(v, anatomy.template === 'cruise');
+          break;
+        case 'propeller':
+          buildPropeller(v);
           break;
         case 'nozzle':
           buildNozzles(v);
@@ -833,11 +991,12 @@ export function createInsideScene(canvas: HTMLCanvasElement, options: InsideScen
           break;
         case 'guidance':
           if (ballistic) buildGuidance(v);
+          else if (anatomy.template === 'torpedo') buildTorpedoNose(v);
           else buildCruiseNose(v);
           break;
         case 'warhead':
           if (anatomy.template === 'bomb' && host) buildBombCharge(v, host);
-          else if (anatomy.template === 'cruise') buildWarheadSection(v);
+          else if (anatomy.template === 'cruise' || anatomy.template === 'torpedo') buildWarheadSection(v, anatomy.template === 'torpedo');
           else if (part.inside) buildWarheads(v, Math.max(1, warheads), anatomy.warheadsToday ?? null);
           else buildFrontWarhead(v);
           break;
@@ -878,7 +1037,7 @@ export function createInsideScene(canvas: HTMLCanvasElement, options: InsideScen
       views.push(v);
     }
     body.position.y = -length / 2;
-    reach = Math.max(radius, anatomy.template === 'cruise' && anatomy.parts.some((p) => p.kind === 'wing') ? wingspan / 2 : radius);
+    reach = Math.max(radius, around, anatomy.template === 'cruise' && anatomy.parts.some((p) => p.kind === 'wing') ? wingspan / 2 : radius);
     grid = new THREE.GridHelper(length * 4.4, 80, colors.grid[0], colors.grid[1]);
     scene.add(grid);
     scene.fog = new THREE.Fog(colors.background, length * 1.2, length * 3.9);
