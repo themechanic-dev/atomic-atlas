@@ -107,6 +107,16 @@ export function formatDose(rad: number): string {
   return `${formatNumber(rad, 3)} rad (${formatNumber(rad / 100, 3)} Gy)`;
 }
 
+/**
+ * A range from low to high, or a single value when the two ends read the same
+ * once rounded (far from the burst both ends of a dose range round to 0).
+ */
+export function formatRange(low: number, high: number, format: (value: number) => string): string {
+  const lowText = format(low);
+  const highText = format(high);
+  return lowText === highText ? lowText : `${lowText} – ${highText}`;
+}
+
 /** A fallout dose rate in R/h, with Sv/h alongside (taking 100 R as 1 Sv). */
 export function formatDoseRate(rPerHour: number): string {
   if (!Number.isFinite(rPerHour)) return '–';

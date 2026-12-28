@@ -20,6 +20,7 @@ import {
   formatLatLon,
   formatPressure,
   formatDose,
+  formatRange,
   formatCompass,
   formatSpeed,
 } from '../lib/format';
@@ -755,7 +756,7 @@ function probeHtml(point: LngLat): string {
     rows.push([t('quantity.radiantExposure'), formatExposure(e.radiantExposure(range))]);
     const low = e.initialDose(range, false);
     const high = e.initialDose(range, true);
-    rows.push([t('quantity.dose'), high / Math.max(low, 1e-12) > 1.05 ? `${formatDose(low)} – ${formatDose(high)}` : formatDose(low)]);
+    rows.push([t('quantity.dose'), high / Math.max(low, 1e-12) > 1.05 ? formatRange(low, high, formatDose) : formatDose(low)]);
     const model = current.result.fallout.model;
     if (model) {
       // Position of the point in wind coordinates.
