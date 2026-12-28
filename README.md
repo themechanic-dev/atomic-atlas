@@ -14,10 +14,11 @@ every number was calculated and where the formula comes from.
 Runs in the browser and on Linux, Windows and Android with the same interface. English and Greek.
 Free and open source (MIT).
 
-> Version 1.8: one detonation, missiles and hypersonic gliders on the globe,
-> accidents, water and dams, war scenarios with a general missile defence, and
-> the mushroom cloud in 3D carried by the wind, on Linux, Windows and Android,
-> and now in the browser. The Linux, Windows and Android apps add an offline
+> Version 1.9: one detonation, missiles and hypersonic gliders on the globe,
+> accidents, water and dams, war scenarios with a general missile defence, the
+> mushroom cloud in 3D carried by the wind, and now Inside: 109 weapons drawn
+> cut open, their main parts explained by a voice. In the browser and on Linux,
+> Windows and Android. The Linux, Windows and Android apps add an offline
 > assistant and voices, and offline map areas with the population at 100 m.
 
 ## What it does
@@ -58,8 +59,9 @@ Free and open source (MIT).
   cruise missile, a bomb's case and parachute. A voice explains each part in
   English or Greek, with subtitles; tap a part to hear about it alone. The
   warhead, the glider and a nuclear power unit are each drawn as one closed
-  piece. Sizes come from published figures; the drawing is simplified, in
-  typical proportions, and says so on screen.
+  piece. Sizes come from published figures, and a size that has not been
+  published is shown as unknown; the drawing is simplified, in typical
+  proportions, and says so on screen.
 - **Infrastructure.** Airports and power stations on the map; for those inside
   the blast rings, what the source reports for that kind of installation.
 - **Accidents.** A release as large as Chernobyl, Fukushima, Kyshtym, Windscale
