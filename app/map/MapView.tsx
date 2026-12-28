@@ -60,6 +60,7 @@ import { framesDetonationOnSwitch } from './framing';
 import { createMushroomLayer, MUSHROOM_LAYER } from './mushroom';
 import { smallDevice } from '../lib/platform';
 import { LABEL_FONT, skyFor, styleFor, TERRAIN_TILES, tuneStyle } from './style';
+import { freeMapArea, keepInView } from './readOut';
 import { globeFitZoom, panelInsets, START_CENTER, type Insets } from './startView';
 
 maplibregl.setWorkerUrl(new URL(workerUrl, document.baseURI).href);
@@ -993,6 +994,24 @@ export function MapView() {
       if (mode.value === 'accident') accidentSite.value = normalise(event.lngLat);
       else groundZero.value = normalise(event.lngLat);
     });
+    /**
+     * Moves the map, when needed, so the whole read-out shows clear of the panel (readOut.ts).
+     * MapLibre may set the card on another side of its point once the map has moved, so it is
+     * looked at again when the move ends.
+     */
+    const showReadOut = (card: Popup, tries: number): void => {
+      requestAnimationFrame(() => {
+        const cardElement = card.getElement();
+        if (!card.isOpen() || !cardElement) return;
+        const panel = panelOpen.value ? document.querySelector<HTMLElement>('[data-testid="panel"]')?.getBoundingClientRect() ?? null : null;
+        const area = freeMapArea(element.getBoundingClientRect(), panel, window.innerWidth >= WIDE_LAYOUT);
+        const [dx, dy] = keepInView(cardElement.getBoundingClientRect(), area);
+        if (dx === 0 && dy === 0) return;
+        if (tries > 1) map.once('moveend', () => showReadOut(card, tries - 1));
+        // panBy moves the view; the map's contents, and the card with them, go the other way.
+        map.panBy([-dx, -dy], { duration: settings.value.reduceMotion ? 0 : 250 });
+      });
+    };
     map.on('contextmenu', (event) => {
       const point = normalise(event.lngLat);
       popup?.remove();
@@ -1000,6 +1019,7 @@ export function MapView() {
         .setLngLat(event.lngLat)
         .setHTML(probeHtml(point))
         .addTo(map);
+      showReadOut(popup, 2);
       // The read-out can open the close view for this point.
       const current = detonation.value;
       popup
