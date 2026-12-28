@@ -806,10 +806,12 @@ export function createInsideScene(canvas: HTMLCanvasElement, options: InsideScen
   function caseRadius(shape: string, u: number, nose: number): number {
     if (shape === 'egg') return Math.sqrt(Math.max(0, 1 - u * u));
     if (u < 1 - nose) return 1;
-    const v = (u - (1 - nose)) / nose; // 0 where the nose starts, 1 at its tip
+    // 0 where the nose starts, 1 at its tip. Rounding can put the tip a hair past 1, and a power
+    // of a negative number is not a number: the tip is held at 1.
+    const v = Math.min(1, (u - (1 - nose)) / nose);
     if (shape === 'round') return Math.sqrt(Math.max(0, 1 - v * v));
     if (shape === 'blunt') return Math.pow(Math.max(0, 1 - Math.pow(v, 4)), 0.25);
-    return Math.pow(1 - Math.pow(v, 1.6), 0.8);
+    return Math.pow(Math.max(0, 1 - Math.pow(v, 1.6)), 0.8);
   }
 
   /** The front and middle of a bomb's case, cut open. */
