@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
-import { explainPart, insideAnatomy, insideCaption, insidePart, insideWeapon } from '../state/inside';
+import { explainPart, insideAnatomy, insideCaption, insideNoPicture, insidePart, insideWeapon } from '../state/inside';
 import { prefersReducedMotion, settings } from '../state/settings';
 import { panelOpen } from '../state/ui';
 import { partTitle, tourLines } from './narration';
@@ -130,6 +130,7 @@ export default function InsideView() {
     const made = createInsideScene(canvas.current, { theme, reducedMotion: gentle, onPick: (id) => void explainPart(id), onDraw: place });
     scene.current = made;
     setFailed(made === null);
+    insideNoPicture.value = made === null;
     measure();
     const current = insideAnatomy.value;
     const shown = insideWeapon.value;

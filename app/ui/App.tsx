@@ -7,6 +7,7 @@ import { openExternal, platform, syncNativeTheme } from '../lib/platform';
 import { MapView } from '../map/MapView';
 import { settings } from '../state/settings';
 import { isNew, markSeen } from '../state/news';
+import { insideNoPicture } from '../state/inside';
 import { detonation } from '../state/simulation';
 import { mode, panelOpen, type Mode } from '../state/ui';
 import { AccidentPanel } from './AccidentPanel';
@@ -186,9 +187,11 @@ export function App() {
             <span aria-hidden="true">▲</span> {t('app.panel.show')}
           </button>
         )}
-        <div class="map-hint" data-testid="map-hint">
-          {t(current === 'detonation' ? 'map.hint' : current === 'missiles' ? 'globe.hint' : current === 'inside' ? 'inside.hint' : 'accident.map.hint')}
-        </div>
+        {current === 'inside' && insideNoPicture.value ? null : (
+          <div class="map-hint" data-testid="map-hint">
+            {t(current === 'detonation' ? 'map.hint' : current === 'missiles' ? 'globe.hint' : current === 'inside' ? 'inside.hint' : 'accident.map.hint')}
+          </div>
+        )}
       </main>
 
       {dialog === 'settings' ? <SettingsDialog onClose={() => setDialog(null)} /> : null}

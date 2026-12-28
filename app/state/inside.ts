@@ -22,6 +22,9 @@ export const insideCaption = signal<string | null>(null);
 /** True while the whole tour plays. */
 export const insideTouring = signal(false);
 
+/** True when this device cannot draw the 3D picture (no WebGL 2): the panel still explains every part. */
+export const insideNoPicture = signal(false);
+
 /** A pause between two lines of the tour. */
 const GAP_MS = 650;
 
