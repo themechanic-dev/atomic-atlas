@@ -61,7 +61,7 @@ import { framesDetonationOnSwitch } from './framing';
 import { createMushroomLayer, MUSHROOM_LAYER } from './mushroom';
 import { smallDevice } from '../lib/platform';
 import { LABEL_FONT, skyFor, styleFor, TERRAIN_TILES, tuneStyle } from './style';
-import { freeMapArea, keepInView } from './readOut';
+import { freeMapArea, keepInView, READ_OUT_MARGIN } from './readOut';
 import { globeFitZoom, panelInsets, START_CENTER, type Insets } from './startView';
 
 maplibregl.setWorkerUrl(new URL(workerUrl, document.baseURI).href);
@@ -1011,12 +1011,14 @@ export function MapView() {
         }
         const cover = document.querySelector<HTMLElement>(panelOpen.value ? '[data-testid="panel"]' : '[data-testid="panel-peek"]');
         const area = freeMapArea(element.getBoundingClientRect(), cover?.getBoundingClientRect() ?? null);
-        // Taller than the free part (a phone held sideways): the card scrolls inside itself.
-        const content = cardElement.querySelector<HTMLElement>('.maplibregl-popup-content');
+        if (area.right <= area.left || area.bottom <= area.top) return;
+        // Taller than the free part (a phone held sideways): the card's text scrolls, and its
+        // close button, which sits over the corner of the card, stays where it is.
+        const body = cardElement.querySelector<HTMLElement>('.probe');
         const height = cardElement.getBoundingClientRect().height;
-        if (content && height > area.bottom - area.top) {
-          content.style.maxHeight = `${Math.max(120, area.bottom - area.top - (height - content.getBoundingClientRect().height))}px`;
-          content.style.overflowY = 'auto';
+        if (body && height > area.bottom - area.top) {
+          body.style.maxHeight = `${Math.max(120, area.bottom - area.top - (height - body.getBoundingClientRect().height))}px`;
+          body.style.overflowY = 'auto';
         }
         const [dx, dy] = keepInView(cardElement.getBoundingClientRect(), area);
         if (dx === 0 && dy === 0) return;
@@ -1029,10 +1031,21 @@ export function MapView() {
       const point = normalise(event.lngLat);
       popup?.remove();
       // The map's padding is where the panel is: MapLibre then opens the card on the side away from it.
-      popup = new maplibregl.Popup({ closeButton: true, maxWidth: '320px', className: 'probe-popup', padding: map.getPadding() })
+      // No wider than the map leaves room for, so its close button is never cut on a 320 px phone.
+      const maxWidth = `${Math.max(200, Math.min(320, element.clientWidth - 2 * READ_OUT_MARGIN))}px`;
+      popup = new maplibregl.Popup({
+        closeButton: true,
+        maxWidth,
+        className: 'probe-popup',
+        padding: map.getPadding(),
+        // MapLibre would focus the card's first button with a plain focus(), and a card that
+        // opens partly outside the map would then scroll the map's own box (it hides overflow).
+        focusAfterOpen: false,
+      })
         .setLngLat(event.lngLat)
         .setHTML(probeHtml(point))
         .addTo(map);
+      popup.getElement()?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
       showReadOut(popup, 2);
       // The read-out can open the close view for this point.
       const current = detonation.value;
