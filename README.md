@@ -52,6 +52,14 @@ Free and open source (MIT).
   buildings, vehicles, aircraft and power lines, with the numbers of that point.
   The reactor building and the dam itself are drawn in outline only: no public
   general model gives blast damage to them, so none is shown.
+- **Inside.** A cut-away drawing of 109 weapons from the catalog: missiles,
+  bombs, a hypersonic glider and a torpedo. It shows where the warhead sits and
+  how many a missile carries, the stages and their fuel, the jet engine of a
+  cruise missile, a bomb's case and parachute. A voice explains each part in
+  English or Greek, with subtitles; tap a part to hear about it alone. The
+  warhead, the glider and a nuclear power unit are each drawn as one closed
+  piece. Sizes come from published figures; the drawing is simplified, in
+  typical proportions, and says so on screen.
 - **Infrastructure.** Airports and power stations on the map; for those inside
   the blast rings, what the source reports for that kind of installation.
 - **Accidents.** A release as large as Chernobyl, Fukushima, Kyshtym, Windscale
@@ -93,7 +101,7 @@ Free and open source (MIT).
   own; the phone's male voice where it has one). The app never listens.
 - **"How was this calculated?"** Next to every number: the formula, the inputs,
   the source (section, figure or table) and how uncertain it is.
-- **Weapons catalog.** 126 systems of all nine nuclear-armed states, in service
+- **Weapons catalog.** 127 systems of all nine nuclear-armed states, in service
   and historical, each with its public source.
 - **Offline areas.** Download the detailed map of the area on screen, down to
   street level; there the map then works without internet. With it comes the
@@ -108,8 +116,9 @@ Right-click (or long-press) any point on the map to read the effects there.
 
 Atomic Atlas simulates **effects**, with public, unclassified models. It does not
 choose or rank targets, it holds nothing about how weapons are built or operated,
-and its catalog has no accuracy or guidance data. It is a tool for understanding,
-in the tradition of Glasstone & Dolan's *The Effects of Nuclear Weapons*.
+its catalog has no accuracy or guidance data, and its cut-away drawings show only
+the main parts, with the warhead closed. It is a tool for understanding, in the
+tradition of Glasstone & Dolan's *The Effects of Nuclear Weapons*.
 
 Results are estimates from simplified models, not predictions. Real terrain,
 buildings, weather and people do not behave like a formula.
