@@ -101,15 +101,23 @@ export function formatYield(kt: number): string {
   return `${formatNumber(kt / 1000, 3)} Mt`;
 }
 
+/**
+ * Doses below this read "< 0.001 rad": about a day and a half of natural background
+ * radiation (2.4 mSv a year, UNSCEAR 2008). Shown as they are, smaller doses would round
+ * to "0 rad" beside a gray value of 0 even when they are not zero.
+ */
+const DOSE_FLOOR_RAD = 0.001;
+
 /** A dose in rad, with gray alongside (1 Gy = 100 rad). */
 export function formatDose(rad: number): string {
   if (!Number.isFinite(rad)) return '–';
+  if (rad < DOSE_FLOOR_RAD) return `< ${formatNumber(DOSE_FLOOR_RAD, 3)} rad (< ${formatNumber(DOSE_FLOOR_RAD / 100, 3)} Gy)`;
   return `${formatNumber(rad, 3)} rad (${formatNumber(rad / 100, 3)} Gy)`;
 }
 
 /**
  * A range from low to high, or a single value when the two ends read the same
- * once rounded (far from the burst both ends of a dose range round to 0).
+ * once rounded (far from the burst both ends of a dose range are below the smallest dose shown).
  */
 export function formatRange(low: number, high: number, format: (value: number) => string): string {
   const lowText = format(low);
