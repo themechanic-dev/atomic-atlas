@@ -11,6 +11,11 @@ import { settings } from '../state/settings';
 import { voiceStatus } from '../state/voice';
 import { Icon } from './controls';
 
+/** A number keeps its unit on its line; a range ("100–300 kt") may go on two lines after its dash. */
+function breakable(value: string): string {
+  return value.replace(/ /g, '\u00a0').replace(/–\u00a0/g, '– ');
+}
+
 export function InsidePanel() {
   void settings.value;
   const weapon = insideWeapon.value;
@@ -51,7 +56,7 @@ export function InsidePanel() {
       <dl class="inside-facts" data-testid="inside-facts">
         {headlineFacts(anatomy, weapon).map((fact) => (
           <div key={fact.id}>
-            <dd>{fact.value}</dd>
+            <dd>{breakable(fact.value)}</dd>
             <dt>{fact.label}</dt>
           </div>
         ))}

@@ -2250,7 +2250,7 @@ p {
   font-size: 14.5px;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  line-height: 1.2;
 }
 
 .inside-facts dt {
