@@ -5,10 +5,14 @@ import { anatomyById, insideWeapons } from '../data/anatomy';
 import { weaponById } from '../data/catalog';
 import { partLine, readingMs, tourLines, type Line } from '../inside/narration';
 import { settings } from './settings';
+import { form } from './simulation';
 import { mode } from './ui';
 import { speak, speaking, stopVoice, voiceStatus } from './voice';
 
-export const insideWeaponId = signal<string>(insideWeapons()[0]?.id ?? '');
+/** The weapon shown first: the one the "Inside" view was made with, or the first that has a drawing. */
+const FIRST = 'lgm-30g-minuteman-iii';
+
+export const insideWeaponId = signal<string>(anatomyById(FIRST) ? FIRST : (insideWeapons()[0]?.id ?? ''));
 
 export const insideWeapon = computed(() => weaponById(insideWeaponId.value));
 export const insideAnatomy = computed(() => anatomyById(insideWeaponId.value));
@@ -127,7 +131,18 @@ export function initInside(): void {
       stopInside();
     }
   });
+  // Coming in with a weapon picked in the other views shows that weapon, once: a weapon picked
+  // here is kept until another is picked there.
+  let picked = form.peek().weaponId;
   effect(() => {
-    if (mode.value !== 'inside') stopInside();
+    if (mode.value !== 'inside') {
+      stopInside();
+      return;
+    }
+    const id = form.peek().weaponId;
+    if (id !== picked) {
+      picked = id;
+      if (id && anatomyById(id)) openInsideWeapon(id);
+    }
   });
 }
