@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, settings } from '../state/settings';
-import { formatDose, formatEffectiveDose, formatRange } from './format';
+import { formatDose, formatEffectiveDose, formatPercent, formatRange } from './format';
 
 // English unless a test says otherwise, whatever the language of the machine running the tests.
 beforeEach(() => {
@@ -57,5 +57,14 @@ describe('formatEffectiveDose', () => {
     settings.value = { ...DEFAULT_SETTINGS, language: 'el' };
     // Before: "< 0.1 µSv" with a point in Greek, where every other number has a comma.
     expect(formatEffectiveDose(1e-9)).toBe('<\u00a00,1 µSv');
+  });
+});
+
+describe('formatPercent', () => {
+  it('writes the release shares of the Accidents tab in the language of the app', () => {
+    // The buttons read "0.1 %" with a point in Greek too (`${scale * 100} %`).
+    expect([0.001, 0.01, 0.1].map(formatPercent)).toEqual(['0.1 %', '1 %', '10 %']);
+    settings.value = { ...DEFAULT_SETTINGS, language: 'el' };
+    expect([0.001, 0.01, 0.1].map(formatPercent)).toEqual(['0,1 %', '1 %', '10 %']);
   });
 });
