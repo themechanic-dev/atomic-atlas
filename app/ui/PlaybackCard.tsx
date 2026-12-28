@@ -2,7 +2,7 @@
 // slow motion, with the moments worth knowing listed against the clock.
 
 import { t } from '../i18n';
-import { formatCompass, formatDistance, formatHeight, formatNumber, formatSeconds, formatSpeed } from '../lib/format';
+import { formatCompass, formatDistance, formatHeight, formatSeconds, formatSpeed } from '../lib/format';
 import {
   blastActive,
   blastClock,

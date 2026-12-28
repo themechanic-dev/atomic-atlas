@@ -530,6 +530,7 @@
   "accident.thyroid": "Thyroid (adult), from iodine",
   "accident.table.hint": "Dose from breathing while the plume passes, from the cloud and from what settles on the ground. The thyroid column is the dose to an adult's thyroid from the radioiodine breathed in; the last column is the caesium-137 left on the ground.",
   "accident.upwind": "upwind: none",
+  "accident.notComputed": "not computed beyond {distance}",
   "accident.arrival": "Plume arrives after",
   "accident.assumptions": "One steady wind over flat, open country; no rain, hills or buildings. Nothing is washed away or decays other than by its half-life, and nobody takes shelter: the ground dose is an upper estimate, more so over a year. Food and water are not counted. Beyond about 100 km a single steady wind is no longer a fair picture.",
   "accident.legend": "Outlines: dose in the first year",

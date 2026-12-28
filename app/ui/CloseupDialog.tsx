@@ -6,14 +6,13 @@ import { closeupState, tinderIgnitionCal, type CloseupState } from '@physics/dam
 import { waveHeightM } from '@physics/water/waves';
 import type { Moment, SceneHandle, SceneKind } from '../closeup/scene';
 import { t } from '../i18n';
-import { formatDistance, formatExposure, formatHeight, formatPressure, formatSpeed } from '../lib/format';
+import { formatDistance, formatExposure, formatHeight, formatPressure, formatSeconds, formatSpeed } from '../lib/format';
 import { timeline } from '../state/blastPlayback';
 import { settings } from '../state/settings';
 import { detonation } from '../state/simulation';
 import { closeupRange } from '../state/ui';
 import { water } from '../state/water';
 import { Button, Dialog, Segmented } from './controls';
-import { formatSeconds } from '../lib/format';
 
 const KINDS: readonly SceneKind[] = ['street', 'airport', 'power', 'nuclear', 'dam', 'refinery', 'harbour'];
 /** Scenes with a structure drawn in outline: its damage is not modelled. */

@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, settings } from '../state/settings';
-import { formatActivity, formatDose, formatEffectiveDose, formatPercent, formatRange, formatSeconds } from './format';
+import { formatActivity, formatDose, formatEffectiveDose, formatReleaseShare, formatRange, formatSeconds } from './format';
 
 // English unless a test says otherwise, whatever the language of the machine running the tests.
 beforeEach(() => {
@@ -60,12 +60,12 @@ describe('formatEffectiveDose', () => {
   });
 });
 
-describe('formatPercent', () => {
+describe('formatReleaseShare', () => {
   it('writes the release shares of the Accidents tab in the language of the app', () => {
     // The buttons read "0.1 %" with a point in Greek too (`${scale * 100} %`).
-    expect([0.001, 0.01, 0.1].map(formatPercent)).toEqual(['0.1 %', '1 %', '10 %']);
+    expect([0.001, 0.01, 0.1, 1].map(formatReleaseShare)).toEqual(['0.1 %', '1 %', '10 %', 'All of it']);
     settings.value = { ...DEFAULT_SETTINGS, language: 'el' };
-    expect([0.001, 0.01, 0.1].map(formatPercent)).toEqual(['0,1 %', '1 %', '10 %']);
+    expect([0.001, 0.01, 0.1, 1].map(formatReleaseShare)).toEqual(['0,1 %', '1 %', '10 %', 'Όλη']);
   });
 });
 
@@ -80,6 +80,12 @@ describe('formatSeconds', () => {
     expect(formatSeconds(3599.6)).toBe('1 h 00 min');
     expect(formatSeconds(9396)).toBe('2 h 37 min');
     expect(formatSeconds(30 * 3600)).toBe('30 h 00 min');
+    // From two days on, days as in formatDuration (a plume in the weakest wind, 200 km away).
+    expect(formatSeconds(47 * 3600 + 59 * 60)).toBe('47 h 59 min');
+    expect(formatSeconds(269.27 * 3600)).toBe('11 d');
+    // No wind: the plume never arrives. Before: "Infinity h NaN min".
+    expect(formatSeconds(Infinity)).toBe('–');
+    expect(formatSeconds(NaN)).toBe('–');
   });
 });
 
@@ -89,6 +95,7 @@ describe('formatActivity', () => {
     expect(formatActivity(8250)).toBe('8.25 kBq');
     expect(formatActivity(12.5)).toBe('12.5 Bq');
     expect(formatActivity(1)).toBe('1 Bq');
+    expect(formatActivity(0.5)).toBe('<\u00a01 Bq');
     // Before: "0 Bq" 58.8 km from a release, off the axis of the plume.
     expect(formatActivity(3e-9)).toBe('<\u00a01 Bq');
     expect(formatActivity(0)).toBe('0 Bq');

@@ -7,7 +7,7 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { useEffect, useRef } from 'preact/hooks';
-import { distanceToDose, doseAt, halfWidthAt, IAEA_CRITERIA, type PointDose } from '@physics/dispersion/release';
+import { distanceToDose, doseAt, halfWidthAt, IAEA_CRITERIA, MAX_RANGE_M, type PointDose } from '@physics/dispersion/release';
 import { CLOUD_PATH_HOURS, type DetonationResult } from '@physics/detonation';
 import { accumulatedDose } from '@physics/fallout/wseg10';
 import { t } from '../i18n';
@@ -730,6 +730,11 @@ function accidentProbeRows(point: LngLat): Array<[string, string]> {
   const rows: Array<[string, string]> = [[t('probe.distance'), formatDistance(distanceM(run.at, point))]];
   if (!(x > 0)) {
     rows.push([t('accident.dose1y'), t('accident.upwind')]);
+    return rows;
+  }
+  // The model, and the table in the panel, stop at MAX_RANGE_M downwind.
+  if (x > MAX_RANGE_M) {
+    rows.push([t('accident.dose1y'), t('accident.notComputed', { distance: formatDistance(MAX_RANGE_M) })]);
     return rows;
   }
   const dose = doseAt(run.result.release, x, y);

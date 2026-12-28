@@ -6,7 +6,7 @@ import { STABILITY_CLASSES, type StabilityClass } from '@physics/dispersion/plum
 import { IAEA_CRITERIA, MAX_RANGE_M } from '@physics/dispersion/release';
 import { t } from '../i18n';
 import { SayAgain } from './SayAgain';
-import { formatActivity, formatDistance, formatEffectiveDose, formatHeight, formatLatLon, formatPercent, formatSpeed } from '../lib/format';
+import { formatActivity, formatDistance, formatEffectiveDose, formatHeight, formatLatLon, formatReleaseShare, formatSpeed } from '../lib/format';
 import {
   ACCIDENTS,
   accidentForm,
@@ -67,7 +67,7 @@ export function AccidentPanel() {
               label={t('accident.scale')}
               value={String(form.scale)}
               onChange={(value) => updateAccidentForm({ scale: Number(value) })}
-              options={SCALES.map((scale) => ({ value: String(scale), label: scale === 1 ? t('accident.scale.whole') : formatPercent(scale) }))}
+              options={SCALES.map((scale) => ({ value: String(scale), label: formatReleaseShare(scale) }))}
               testId="accident-scale"
             />
           </Field>

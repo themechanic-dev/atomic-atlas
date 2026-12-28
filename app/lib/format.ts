@@ -152,10 +152,11 @@ export function formatDuration(hours: number): string {
 
 /**
  * Seconds with one decimal below ten, whole seconds to a minute, minutes and seconds to an
- * hour, then hours and minutes: a plume that arrives after 9,396 s reads "2 h 37 min", not
- * "156:36 min".
+ * hour, hours and minutes to two days, then days as in formatDuration: a plume that arrives
+ * after 9,396 s reads "2 h 37 min", not "156:36 min".
  */
 export function formatSeconds(seconds: number): string {
+  if (!Number.isFinite(seconds)) return '–';
   const s = Math.max(0, seconds);
   if (s < 10) return `${formatNumber(Math.round(s * 10) / 10, 2)} s`;
   if (s < 59.5) return `${Math.round(s)} s`;
@@ -163,12 +164,18 @@ export function formatSeconds(seconds: number): string {
   const whole = Math.round(s);
   if (whole < 3600) return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')} min`;
   const minutes = Math.round(s / 60);
+  if (minutes >= 48 * 60) return formatDuration(minutes / 60);
   return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`;
 }
 
 export function formatPercent(fraction: number): string {
   if (!Number.isFinite(fraction)) return '–';
   return `${formatNumber(fraction * 100, 2)} %`;
+}
+
+/** A share of a historical release, as on the buttons of the Accidents tab: "0.1 %" or "All of it". */
+export function formatReleaseShare(fraction: number): string {
+  return fraction === 1 ? t('accident.scale.whole') : formatPercent(fraction);
 }
 
 export function formatAngle(degrees: number): string {
@@ -195,8 +202,10 @@ export function formatActivity(bq: number): string {
     [1e3, 'kBq'],
   ];
   for (const [size, unit] of prefixes) if (Math.abs(bq) >= size) return `${formatNumber(bq / size, 3)} ${unit}`;
-  // Far off the axis of a plume the deposit is a tiny fraction of a becquerel, which would round
-  // to "0 Bq/m²" beside a dose of "< 0.1 µSv". One Bq/m² of Cs-137 gives far less than that dose.
+  // Far off the axis of a plume the deposit can be a tiny fraction of a becquerel, which would
+  // round to "0 Bq/m²". One Bq/m² of Cs-137 alone gives far less than 0.1 µSv in the first year;
+  // where Cs-137 is a trace (Kyshtym), the other nuclides can still give a dose of some µSv.
+  // For scale: fallout of the old weapon tests left about 1 kBq/m² of Cs-137 in many places.
   if (bq > 0 && bq < 1) return `<\u00a0${formatNumber(1)} Bq`;
   return `${formatNumber(bq, 3)} Bq`;
 }

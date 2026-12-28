@@ -141,7 +141,8 @@ function parseAccidentForm(value: unknown): AccidentForm {
   if (typeof value.accidentId === 'string' && ACCIDENTS.some((a) => a.id === value.accidentId)) out.accidentId = value.accidentId;
   out.scale = number(value.scale, 0, 1, out.scale);
   if (isOneOf<StabilityClass>(value.stability, ['A', 'B', 'C', 'D', 'E', 'F'])) out.stability = value.stability;
-  out.wind10Ms = number(value.wind10Ms, 0, 200, out.wind10Ms);
+  // The same limits as the wind field: with no wind the plume never arrives (an endless time).
+  out.wind10Ms = number(value.wind10Ms, 0.5, 30, out.wind10Ms);
   out.windFromDeg = number(value.windFromDeg, 0, 360, out.windFromDeg);
   out.releaseHeightM = number(value.releaseHeightM, 0, 100_000, out.releaseHeightM);
   out.durationMin = number(value.durationMin, 0, 1_000_000, out.durationMin);
