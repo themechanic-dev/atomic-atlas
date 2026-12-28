@@ -1861,6 +1861,14 @@ p {
   .catalog-head {
     flex-wrap: wrap;
   }
+
+  /* The name keeps its own width: when the tags do not fit beside it, they go under it. Before,
+     a long tag such as "Nuclear torpedo" squeezed the name until it broke ("DF-" / "5A") or ran
+     under the first tag. */
+  .catalog-head .catalog-name {
+    flex: 1 0 auto;
+    max-width: 100%;
+  }
 }
 
 /* "How was this calculated?" with several parts (water waves, dam failure). */
