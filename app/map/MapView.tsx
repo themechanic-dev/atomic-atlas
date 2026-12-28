@@ -732,7 +732,7 @@ function accidentProbeRows(point: LngLat): Array<[string, string]> {
     rows.push([t('accident.dose1y'), t('accident.upwind')]);
     return rows;
   }
-  // The model, and the table in the panel, stop at MAX_RANGE_M downwind.
+  // The distances the panel gives stop at MAX_RANGE_M downwind (its table stops sooner, at 100 km).
   if (x > MAX_RANGE_M) {
     rows.push([t('accident.dose1y'), t('accident.notComputed', { distance: formatDistance(MAX_RANGE_M) })]);
     return rows;
