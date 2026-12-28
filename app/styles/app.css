@@ -1658,6 +1658,13 @@ p {
   padding: 2px 8px;
 }
 
+/* The point read-out over the map's buttons (zoom, compass, 3D), which otherwise hide its
+   close button on a phone. MapLibre adds it after them, so the same level puts it on top;
+   the panel and the flash of a detonation stay above it. */
+.probe-popup {
+  z-index: 2;
+}
+
 .probe-title {
   font-weight: 700;
   color: var(--accent);
