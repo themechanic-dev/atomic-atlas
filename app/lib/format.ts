@@ -150,6 +150,22 @@ export function formatDuration(hours: number): string {
   return `${formatNumber(hours / 24, 2)} d`;
 }
 
+/**
+ * Seconds with one decimal below ten, whole seconds to a minute, minutes and seconds to an
+ * hour, then hours and minutes: a plume that arrives after 9,396 s reads "2 h 37 min", not
+ * "156:36 min".
+ */
+export function formatSeconds(seconds: number): string {
+  const s = Math.max(0, seconds);
+  if (s < 10) return `${formatNumber(Math.round(s * 10) / 10, 2)} s`;
+  if (s < 59.5) return `${Math.round(s)} s`;
+  // Rounded before it is split, so 119.6 s reads 2:00, not 1:00.
+  const whole = Math.round(s);
+  if (whole < 3600) return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')} min`;
+  const minutes = Math.round(s / 60);
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`;
+}
+
 export function formatPercent(fraction: number): string {
   if (!Number.isFinite(fraction)) return '–';
   return `${formatNumber(fraction * 100, 2)} %`;
@@ -179,6 +195,9 @@ export function formatActivity(bq: number): string {
     [1e3, 'kBq'],
   ];
   for (const [size, unit] of prefixes) if (Math.abs(bq) >= size) return `${formatNumber(bq / size, 3)} ${unit}`;
+  // Far off the axis of a plume the deposit is a tiny fraction of a becquerel, which would round
+  // to "0 Bq/m²" beside a dose of "< 0.1 µSv". One Bq/m² of Cs-137 gives far less than that dose.
+  if (bq > 0 && bq < 1) return `<\u00a0${formatNumber(1)} Bq`;
   return `${formatNumber(bq, 3)} Bq`;
 }
 

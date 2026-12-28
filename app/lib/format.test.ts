@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, settings } from '../state/settings';
-import { formatDose, formatEffectiveDose, formatPercent, formatRange } from './format';
+import { formatActivity, formatDose, formatEffectiveDose, formatPercent, formatRange, formatSeconds } from './format';
 
 // English unless a test says otherwise, whatever the language of the machine running the tests.
 beforeEach(() => {
@@ -66,5 +66,33 @@ describe('formatPercent', () => {
     expect([0.001, 0.01, 0.1].map(formatPercent)).toEqual(['0.1 %', '1 %', '10 %']);
     settings.value = { ...DEFAULT_SETTINGS, language: 'el' };
     expect([0.001, 0.01, 0.1].map(formatPercent)).toEqual(['0,1 %', '1 %', '10 %']);
+  });
+});
+
+describe('formatSeconds', () => {
+  it('reads seconds, then minutes and seconds, then hours and minutes', () => {
+    expect(formatSeconds(3.21)).toBe('3.2 s');
+    expect(formatSeconds(42)).toBe('42 s');
+    expect(formatSeconds(119.6)).toBe('2:00 min');
+    expect(formatSeconds(600)).toBe('10:00 min');
+    expect(formatSeconds(3599.4)).toBe('59:59 min');
+    // Before: "60:00 min" and "156:36 min" for a plume that arrives hours later.
+    expect(formatSeconds(3599.6)).toBe('1 h 00 min');
+    expect(formatSeconds(9396)).toBe('2 h 37 min');
+    expect(formatSeconds(30 * 3600)).toBe('30 h 00 min');
+  });
+});
+
+describe('formatActivity', () => {
+  it('reads a deposit too small to show as "< 1 Bq", never "0 Bq"', () => {
+    expect(formatActivity(75e15)).toBe('75 PBq');
+    expect(formatActivity(8250)).toBe('8.25 kBq');
+    expect(formatActivity(12.5)).toBe('12.5 Bq');
+    expect(formatActivity(1)).toBe('1 Bq');
+    // Before: "0 Bq" 58.8 km from a release, off the axis of the plume.
+    expect(formatActivity(3e-9)).toBe('<\u00a01 Bq');
+    expect(formatActivity(0)).toBe('0 Bq');
+    settings.value = { ...DEFAULT_SETTINGS, language: 'el' };
+    expect(formatActivity(8250)).toBe('8,25 kBq');
   });
 });

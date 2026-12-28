@@ -13,7 +13,7 @@ import { detonation } from '../state/simulation';
 import { closeupRange } from '../state/ui';
 import { water } from '../state/water';
 import { Button, Dialog, Segmented } from './controls';
-import { formatSeconds } from './PlaybackCard';
+import { formatSeconds } from '../lib/format';
 
 const KINDS: readonly SceneKind[] = ['street', 'airport', 'power', 'nuclear', 'dam', 'refinery', 'harbour'];
 /** Scenes with a structure drawn in outline: its damage is not modelled. */

@@ -2,7 +2,7 @@
 // slow motion, with the moments worth knowing listed against the clock.
 
 import { t } from '../i18n';
-import { formatCompass, formatDistance, formatHeight, formatNumber, formatSpeed } from '../lib/format';
+import { formatCompass, formatDistance, formatHeight, formatNumber, formatSeconds, formatSpeed } from '../lib/format';
 import {
   blastActive,
   blastClock,
@@ -21,16 +21,6 @@ import { falloutReachM } from '../map/overlays';
 import { settings } from '../state/settings';
 import { detonation, explaining } from '../state/simulation';
 import { Button, HowButton, Segmented } from './controls';
-
-/** Seconds with one decimal below ten, whole seconds to a minute, then minutes and seconds. */
-export function formatSeconds(seconds: number): string {
-  const s = Math.max(0, seconds);
-  if (s < 10) return `${formatNumber(Math.round(s * 10) / 10, 2)} s`;
-  if (s < 59.5) return `${Math.round(s)} s`;
-  // Rounded before it is split, so 119.6 s reads 2:00, not 1:00.
-  const whole = Math.round(s);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')} min`;
-}
 
 export function PlaybackCard() {
   void settings.value;

@@ -22,9 +22,9 @@ import {
   formatDose,
   formatRange,
   formatCompass,
+  formatSeconds,
   formatSpeed,
 } from '../lib/format';
-import { formatSeconds } from '../ui/PlaybackCard';
 import { destination, distanceM, type LngLat } from '../lib/geo';
 import { ensureSites, sites } from '../state/infrastructure';
 import { damFlood, dams, ensureDams } from '../state/dams';
