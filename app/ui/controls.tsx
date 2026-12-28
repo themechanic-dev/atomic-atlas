@@ -21,6 +21,9 @@ const ICON_PATHS: Record<string, string> = {
   wind: 'M3 9h10a3 3 0 1 0-3-3M3 15h14a3 3 0 1 1-3 3M3 12h17',
   info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-10v6m0-9h.01',
   panel: 'M4 5h16v14H4zM10 5v14',
+  speaker: 'M5 9v6h4l5 4V5L9 9H5ZM17 9.5a4 4 0 0 1 0 5',
+  play: 'M8 5.5v13l10.5-6.5z',
+  stop: 'M7 7h10v10H7z',
 };
 
 export function Icon({ name, size = 18 }: { name: keyof typeof ICON_PATHS | string; size?: number }) {
@@ -73,7 +76,8 @@ export function HowButton({ onClick, testId }: { onClick: () => void; testId?: s
 
 interface SegmentedProps<T extends string> {
   value: T;
-  options: Array<{ value: T; label: string }>;
+  /** `badge`: a small mark on the option ("New"), drawn over its corner so it moves nothing. */
+  options: Array<{ value: T; label: string; badge?: string }>;
   onChange: (value: T) => void;
   label: string;
   testId?: string;
@@ -90,11 +94,16 @@ export function Segmented<T extends string>({ value, options, onChange, label, t
           type="button"
           role="radio"
           aria-checked={option.value === value}
-          class={option.value === value ? 'is-selected' : ''}
+          class={`${option.value === value ? 'is-selected' : ''}${option.badge ? ' has-badge' : ''}`}
           onClick={() => onChange(option.value)}
           data-testid={testId ? `${testId}-${option.value}` : undefined}
         >
           {option.label}
+          {option.badge ? (
+            <span class="segmented-badge" data-testid={testId ? `${testId}-${option.value}-badge` : undefined}>
+              {option.badge}
+            </span>
+          ) : null}
         </button>
       ))}
     </div>

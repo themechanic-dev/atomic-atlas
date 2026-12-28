@@ -1,0 +1,768 @@
+// The "Inside" picture: a weapon cut open, its main parts pulled a little apart, the part being
+// explained lit and the rest dimmed. Drawn with three.js, loaded only when the view opens.
+//
+// The drawing keeps to what a museum shows (app/data/anatomy.ts): the warheads are closed
+// cones, nothing inside them; the stages show their case and their fuel, and that is all.
+// The picture is drawn only when something changes, so the view costs nothing while it rests.
+
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { Anatomy, AnatomyPart } from '../data/anatomy';
+
+export interface FreeArea {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export interface InsideSceneOptions {
+  theme: 'dark' | 'light';
+  reducedMotion: boolean;
+  /** A part was tapped or clicked in the picture. */
+  onPick: (partId: string) => void;
+  /** Called after each drawing, so the label can follow the lit part. */
+  onDraw?: () => void;
+}
+
+export interface InsideSceneHandle {
+  /** `warheads`: how many warheads to draw (the most the weapon was built for). */
+  setAnatomy(anatomy: Anatomy, warheads: number): void;
+  setHighlight(partId: string | null): void;
+  /** The part of the canvas not covered by the panel, in CSS pixels from its top left. */
+  setFreeArea(area: FreeArea | null): void;
+  /**
+   * Where the lit part's label points, in CSS pixels on the canvas, and on which side of the
+   * weapon the label goes; null when none is lit.
+   */
+  anchor(): { x: number; y: number; side: 'up' | 'right' } | null;
+  resize(): void;
+  dispose(): void;
+}
+
+const PALETTE = {
+  dark: { background: 0x16181b, dim: 0x262b31, grid: [0x2c3238, 0x22272c], hemisphere: 1.5, key: 2.7 },
+  light: { background: 0xe7e4dc, dim: 0xc5c8cb, grid: [0xc9c6bd, 0xd8d5cd], hemisphere: 1.9, key: 2.4 },
+} as const;
+const AMBER = new THREE.Color(0xf5a524);
+
+/** Colours of the parts (the same in both themes). */
+const COLOR = {
+  skin: 0xd8dcd6,
+  band: 0x5d6757,
+  cut: 0xb9bec2,
+  bandCut: 0x9aa39a,
+  fuel: 0xd9a35c,
+  fuelCut: 0xe6b56f,
+  metal: 0x8d959c,
+  skirt: 0x4b5348,
+  busSkin: 0x3f6f73,
+  busCut: 0x9ab7b8,
+  tankA: 0x4cc3b8,
+  tankB: 0xe08a4b,
+  guidanceSkin: 0x3c5f8e,
+  guidanceCut: 0x9db4d3,
+  box: 0x5aa2e6,
+  gold: 0xd8b24a,
+  warhead: 0x2b2e33,
+  warheadBand: 0xc0453a,
+  plate: 0x7b838a,
+  nose: 0x6b5a45,
+  noseCut: 0xb9a88f,
+};
+
+/** Width of the wedge cut out of each part, towards the viewer (radians). */
+const OPEN = 2.15;
+const A0 = OPEN / 2;
+const SPAN = Math.PI * 2 - OPEN;
+
+interface PartView {
+  part: AnatomyPart;
+  group: THREE.Group;
+  materials: THREE.MeshStandardMaterial[];
+  skins: Set<THREE.MeshStandardMaterial>;
+  /** Bottom and top along the axis, before the parts are pulled apart. */
+  y0: number;
+  y1: number;
+  radius: number;
+  /** How far the part moves along the axis in the pulled-apart picture. */
+  apart: number;
+}
+
+/** A lathe whose corners stay sharp along the profile and smooth around it. */
+function hardLathe(points: THREE.Vector2[], segments: number, phiStart: number, phiLength: number): THREE.BufferGeometry {
+  const n = points.length;
+  const positions: number[] = [];
+  const normals: number[] = [];
+  for (let i = 0; i < segments; i++) {
+    for (let j = 0; j < n - 1; j++) {
+      const a = points[j]!;
+      const b = points[j + 1]!;
+      const dr = b.x - a.x;
+      const dy = b.y - a.y;
+      const length = Math.hypot(dr, dy) || 1;
+      const vertex = (step: number, point: THREE.Vector2): void => {
+        const phi = phiStart + (step / segments) * phiLength;
+        positions.push(point.x * Math.sin(phi), point.y, point.x * Math.cos(phi));
+        normals.push((dy / length) * Math.sin(phi), -dr / length, (dy / length) * Math.cos(phi));
+      };
+      vertex(i, a);
+      vertex(i + 1, a);
+      vertex(i + 1, b);
+      vertex(i, a);
+      vertex(i + 1, b);
+      vertex(i, b);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  return geometry;
+}
+
+export function createInsideScene(canvas: HTMLCanvasElement, options: InsideSceneOptions): InsideSceneHandle | null {
+  let renderer: THREE.WebGLRenderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
+  } catch {
+    return null;
+  }
+  const colors = PALETTE[options.theme];
+  const phone = Math.min(window.innerWidth, window.innerHeight) < 600;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, phone ? 1.5 : 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(colors.background);
+  const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 400);
+  scene.add(new THREE.HemisphereLight(0xdfe8f2, 0x2a2622, colors.hemisphere));
+  const key = new THREE.DirectionalLight(0xfff1dd, colors.key);
+  key.position.set(-6, 12, 16);
+  const rim = new THREE.DirectionalLight(0x8fb8e6, 1.5);
+  rim.position.set(8, 6, -10);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.7);
+  fill.position.set(6, -3, 14);
+  scene.add(key, rim, fill);
+
+  // The weapon lies along x, nose to the right; its own axis is y, tail at 0.
+  const lying = new THREE.Group();
+  lying.rotation.z = -Math.PI / 2;
+  const roll = new THREE.Group();
+  const body = new THREE.Group();
+  roll.add(body);
+  lying.add(roll);
+  scene.add(lying);
+  let grid: THREE.GridHelper | null = null;
+
+  const controls = new OrbitControls(camera, canvas);
+  controls.enablePan = false;
+  controls.enableDamping = false;
+  controls.rotateSpeed = 0.6;
+
+  const dim = new THREE.Color(colors.dim);
+  let views: PartView[] = [];
+  let gas: THREE.Mesh[] = [];
+  let ghosts: THREE.MeshStandardMaterial[] = [];
+  let length = 1;
+  let radius = 0.5;
+  let lit: string | null = null;
+  let free: FreeArea | null = null;
+  let upright = false;
+  let width = 1;
+  let height = 1;
+
+  // --- building ----------------------------------------------------------------------------
+
+  function material(view: PartView, hex: number, { metal = 0.1, rough = 0.62, skin = false } = {}): THREE.MeshStandardMaterial {
+    const m = new THREE.MeshStandardMaterial({ color: hex, metalness: metal, roughness: rough, side: THREE.DoubleSide });
+    m.userData.base = new THREE.Color(hex);
+    m.userData.metal = metal;
+    view.materials.push(m);
+    if (skin) view.skins.add(m);
+    return m;
+  }
+
+  function mesh(view: PartView, geometry: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {
+    const out = new THREE.Mesh(geometry, m);
+    out.position.set(x, y, z);
+    out.userData.part = view.part.id;
+    view.group.add(out);
+    return out;
+  }
+
+  /** A turned body with a wedge cut out towards the viewer, and its two cut faces. */
+  function turned(view: PartView, profile: Array<[number, number]>, skin: THREE.Material, cut: THREE.Material): void {
+    const points = [...profile, profile[0]!].map(([r, y]) => new THREE.Vector2(Math.max(r, 0.0001), y));
+    mesh(view, hardLathe(points, 60, A0, SPAN), skin);
+    const shape = new THREE.Shape(profile.map(([r, y]) => new THREE.Vector2(r, y)));
+    for (const phi of [A0, A0 + SPAN]) {
+      const face = mesh(view, new THREE.ShapeGeometry(shape), cut);
+      face.rotation.y = phi - Math.PI / 2;
+    }
+  }
+
+  const tube = (r: number, y0: number, y1: number, wall: number): Array<[number, number]> => [
+    [r - wall, y0],
+    [r, y0],
+    [r, y1],
+    [r - wall, y1],
+  ];
+
+  function nozzle(view: PartView, x: number, z: number, y: number, size: number, m: THREE.Material): void {
+    const points: THREE.Vector2[] = [];
+    for (let i = 0; i <= 12; i++) {
+      const u = i / 12;
+      points.push(new THREE.Vector2(size * (0.2 + 0.8 * Math.pow(u, 0.62)) * (u < 0.02 ? 1.25 : 1), -u * size * 2.35));
+    }
+    mesh(view, new THREE.LatheGeometry(points, 40), m, x, y, z);
+    mesh(view, new THREE.CylinderGeometry(size * 0.3, size * 0.24, size * 0.7, 24), m, x, y + size * 0.3, z);
+  }
+
+  /** Solid fuel fills the case, with a hollow channel down the middle. */
+  function solidFuel(view: PartView, r: number, y0: number, y1: number): void {
+    const fuel = material(view, COLOR.fuel, { rough: 0.85 });
+    const fuelCut = material(view, COLOR.fuelCut, { rough: 0.9 });
+    const f = r * 0.94;
+    const bore = r * 0.22;
+    const dome = Math.min(r * 0.42, (y1 - y0) * 0.3);
+    const inset = Math.min(0.06 * r, (y1 - y0) * 0.05);
+    const profile: Array<[number, number]> = [[bore, y0 + inset]];
+    for (let i = 0; i <= 8; i++) {
+      const a = (i / 8) * (Math.PI / 2);
+      profile.push([bore + (f - bore) * Math.sin(a), y0 + inset + dome * (1 - Math.cos(a))]);
+    }
+    for (let i = 0; i <= 8; i++) {
+      const a = (i / 8) * (Math.PI / 2);
+      profile.push([bore + (f - bore) * Math.cos(a), y1 - inset - dome * (1 - Math.sin(a))]);
+    }
+    turned(view, profile.filter((q, i) => i === 0 || Math.hypot(q[0] - profile[i - 1]![0], q[1] - profile[i - 1]![1]) > 1e-4), fuel, fuelCut);
+  }
+
+  /** Liquid fuel: two closed tanks, one above the other. */
+  function liquidTanks(view: PartView, r: number, y0: number, y1: number): void {
+    const span = y1 - y0;
+    const tankR = r * 0.9;
+    for (const [k, hex] of [
+      [0, COLOR.tankB],
+      [1, COLOR.tankA],
+    ] as const) {
+      const a = y0 + span * (k === 0 ? 0.06 : 0.52);
+      const h = span * 0.42;
+      const straight = Math.max(0.001, h - 2 * tankR);
+      const tank = mesh(view, new THREE.CapsuleGeometry(tankR, straight, 8, 40), material(view, hex, { metal: 0.35, rough: 0.35 }), 0, a + h / 2, 0);
+      if (h < 2 * tankR) tank.scale.y = h / (2 * tankR + straight);
+    }
+  }
+
+  function buildStage(view: PartView, number: number, upper: number, ratio: number): void {
+    const { y0, y1 } = view;
+    const span = y1 - y0;
+    const r = view.radius;
+    const wall = Math.max(0.02, r * 0.045);
+    const skin = material(view, COLOR.skin, { rough: 0.5, skin: true });
+    const cut = material(view, COLOR.cut, { metal: 0.5, rough: 0.4 });
+    const band = material(view, COLOR.band, { skin: true });
+    const bandCut = material(view, COLOR.bandCut, { metal: 0.4 });
+    let caseBottom = y0;
+    let caseTop = y1;
+    if (number === 1 && ratio < 0.999) {
+      // The ring that joins the wide first stage to the narrower ones above it.
+      caseTop = y0 + span * 0.81;
+      turned(view, [[r - wall, caseTop], [r, caseTop], [upper + 0.005, y1], [upper - wall, y1]], band, bandCut);
+    }
+    if (number > 1) {
+      // The ring under an upper stage holds its nozzle.
+      caseBottom = y0 + span * 0.2;
+      turned(view, tube(r, y0, caseBottom, wall), band, bandCut);
+      nozzle(view, 0, 0, caseBottom - span * 0.035, r * 0.5, material(view, COLOR.metal, { metal: 0.75, rough: 0.35 }));
+    }
+    turned(view, tube(r, caseBottom, caseTop, wall), skin, cut);
+    if (view.part.propellant === 'liquid') liquidTanks(view, r - wall, caseBottom, caseTop);
+    else solidFuel(view, r - wall, caseBottom, caseTop);
+  }
+
+  function buildNozzles(view: PartView): void {
+    const { y0, y1 } = view;
+    const r = view.radius;
+    const wall = Math.max(0.02, r * 0.045);
+    turned(view, tube(r, y0 + (y1 - y0) * 0.08, y1, wall), material(view, COLOR.skirt, { skin: true }), material(view, COLOR.bandCut, { metal: 0.4 }));
+    mesh(view, new THREE.CylinderGeometry(r - wall * 1.5, r - wall * 1.5, Math.max(0.03, r * 0.07), 60), material(view, 0x6d747a, { metal: 0.5 }), 0, y1 - r * 0.06, 0);
+    const n = Math.max(1, view.part.count ?? 1);
+    const metal = material(view, COLOR.metal, { metal: 0.75, rough: 0.35 });
+    const spots: Array<[number, number]> =
+      n === 1 ? [[0, 0]] : n === 4 ? [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, z]) => [x! * 0.43 * r, z! * 0.43 * r]) : Array.from({ length: n }, (_, i) => {
+        const a = (i / n) * Math.PI * 2 + Math.PI / 4;
+        return [Math.sin(a) * 0.52 * r, Math.cos(a) * 0.52 * r];
+      });
+    const size = n === 1 ? 0.55 * r : n === 4 ? 0.377 * r : Math.min(0.38 * r, Math.sin(Math.PI / n) * 0.52 * r * 0.95);
+    const top = y1 - (y1 - y0) * 0.2;
+    for (const [x, z] of spots) nozzle(view, x, z, top, size, metal);
+    // The rush of hot gas, shown while the nozzles are explained.
+    for (const [x, z] of spots) {
+      for (const [len, w, hex, opacity] of [
+        [3.2 * size * 2.35, size * 1.1, 0xff7a1c, 0.26],
+        [2 * size * 2.35, size * 0.75, 0xffc061, 0.5],
+      ] as const) {
+        const g = new THREE.CylinderGeometry(w, w * 0.12, len, 28, 12, true);
+        g.translate(0, -len / 2, 0);
+        const p = g.attributes.position!;
+        const shade: number[] = [];
+        for (let i = 0; i < p.count; i++) {
+          const k = 1 - Math.abs(p.getY(i)) / len;
+          shade.push(k * k, k * k, k * k);
+        }
+        g.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3));
+        const m = new THREE.MeshBasicMaterial({ color: hex, vertexColors: true, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        const flame = new THREE.Mesh(g, m);
+        flame.position.set(x, top - size * 2.35, z);
+        flame.visible = false;
+        flame.userData.opacity = opacity;
+        view.group.add(flame);
+        gas.push(flame);
+      }
+    }
+  }
+
+  function buildBus(view: PartView): void {
+    const { y0, y1 } = view;
+    const r = view.radius;
+    const span = y1 - y0;
+    const wall = Math.max(0.02, r * 0.045);
+    turned(view, tube(r, y0, y1, wall), material(view, COLOR.busSkin, { skin: true }), material(view, COLOR.busCut, { metal: 0.4 }));
+    const a = material(view, COLOR.tankA, { metal: 0.35, rough: 0.35 });
+    const b = material(view, COLOR.tankB, { metal: 0.35, rough: 0.35 });
+    const tankR = Math.min(r * 0.2, span * 0.3);
+    for (const [k, m] of [[0.2, a], [1.77, b], [3.34, a], [4.91, b]] as const) {
+      const t = mesh(view, new THREE.CapsuleGeometry(tankR, Math.max(0.01, span * 0.6 - 2 * tankR), 8, 24), m, Math.sin(k) * r * 0.6, y0 + span * 0.57, Math.cos(k) * r * 0.6);
+      t.rotation.y = k;
+    }
+    nozzle(view, 0, 0, y0 + span * 0.55, Math.min(r * 0.23, span * 0.3), material(view, 0x9aa1a8, { metal: 0.75, rough: 0.35 }));
+    mesh(view, new THREE.CylinderGeometry(r - wall, r - wall, Math.max(0.02, span * 0.06), 48), material(view, 0x6d8587, { metal: 0.4 }), 0, y1 - span * 0.05, 0);
+  }
+
+  function buildGuidance(view: PartView): void {
+    const { y0, y1 } = view;
+    const r = view.radius;
+    const span = y1 - y0;
+    const wall = Math.max(0.02, r * 0.045);
+    turned(view, tube(r, y0, y1, wall), material(view, COLOR.guidanceSkin, { skin: true }), material(view, COLOR.guidanceCut, { metal: 0.4 }));
+    const box = material(view, COLOR.box, { metal: 0.3, rough: 0.4 });
+    const gold = material(view, COLOR.gold, { metal: 0.6, rough: 0.35 });
+    const mid = (y0 + y1) / 2;
+    const s = Math.min(r * 0.41, span * 0.64);
+    for (let i = 0; i < 7; i++) {
+      const k = i * ((Math.PI * 2) / 7) + 0.3;
+      const m = mesh(view, new THREE.BoxGeometry(s, s, s * 0.74), i % 3 ? box : gold, Math.sin(k) * r * 0.67, mid, Math.cos(k) * r * 0.67);
+      m.rotation.y = k;
+    }
+    mesh(view, new THREE.SphereGeometry(s * 0.63, 32, 20), gold, 0, mid, 0);
+    mesh(view, new THREE.CylinderGeometry(r - wall, r - wall, Math.max(0.02, span * 0.08), 48), material(view, 0x55606c, { metal: 0.4 }), 0, y0 + span * 0.07, 0);
+  }
+
+  /** The warheads: closed cones on a plate. Nothing of their inside is drawn. */
+  function buildWarheads(view: PartView, count: number, today: number | null): void {
+    const { y0 } = view;
+    const r = view.radius;
+    const noseLength = view.y1 - y0;
+    mesh(view, new THREE.CylinderGeometry(r * 0.94, r * 0.94, Math.max(0.02, r * 0.1), 60), material(view, COLOR.plate, { metal: 0.55, rough: 0.4 }), 0, y0 + 0.04, 0);
+    const ring = count === 1 ? 0 : count <= 3 ? r * 0.49 : r * 0.6;
+    const base = count === 1 ? r * 0.42 : count <= 3 ? r * 0.4 : Math.min(r * 0.4, Math.sin(Math.PI / count) * ring * 0.95);
+    const tall = Math.min(noseLength * 0.55, base * 6.3);
+    for (let i = 0; i < count; i++) {
+      const k = i * ((Math.PI * 2) / count) + Math.PI / 3;
+      const shell = material(view, COLOR.warhead, { metal: 0.25, rough: 0.45 });
+      const stripe = material(view, COLOR.warheadBand, { rough: 0.5 });
+      const profile = [[0, 0], [base, 0], [base, tall * 0.03], [base * 0.13, tall * 0.964], [0, tall]].map(([x, y]) => new THREE.Vector2(x, y));
+      const cone = mesh(view, hardLathe(profile, 44, 0, Math.PI * 2), shell, Math.sin(k) * ring, y0 + 0.08, Math.cos(k) * ring);
+      const band = mesh(view, new THREE.CylinderGeometry(base * 0.836, base * 0.893, tall * 0.054, 44, 1, true), stripe, Math.sin(k) * ring, y0 + 0.08 + tall * 0.18, Math.cos(k) * ring);
+      // The ones a missile no longer carries today turn faint while the warheads are explained.
+      if (today !== null && i >= today) {
+        ghosts.push(shell, stripe);
+        cone.renderOrder = band.renderOrder = 1;
+      }
+    }
+  }
+
+  function buildNose(view: PartView): void {
+    const { y0, y1 } = view;
+    const base = y0;
+    const r = view.radius;
+    const span = y1 - y0;
+    const wall = Math.max(0.025, r * 0.07);
+    const outside: Array<[number, number]> = [];
+    const inside: Array<[number, number]> = [];
+    for (let i = 0; i <= 26; i++) {
+      const u = i / 26;
+      const y = base + u * (y1 - base);
+      const rr = r * Math.pow(1 - Math.pow(u, 1.55), 0.86);
+      outside.push([rr, y]);
+      if (u < 0.955) inside.push([Math.max(rr - wall, 0), y - (u > 0.9 ? span * 0.01 : 0)]);
+    }
+    turned(view, [...outside, ...inside.reverse()], material(view, COLOR.nose, { rough: 0.7, skin: true }), material(view, COLOR.noseCut, { rough: 0.7 }));
+  }
+
+  function clear(): void {
+    body.traverse((object) => {
+      if (object instanceof THREE.Mesh) {
+        object.geometry.dispose();
+        (Array.isArray(object.material) ? object.material : [object.material]).forEach((m: THREE.Material) => m.dispose());
+      }
+    });
+    body.clear();
+    views = [];
+    gas = [];
+    ghosts = [];
+    if (grid) {
+      scene.remove(grid);
+      grid.geometry.dispose();
+      (grid.material as THREE.Material).dispose();
+      grid = null;
+    }
+  }
+
+  function build(anatomy: Anatomy, warheads: number): void {
+    clear();
+    length = anatomy.lengthM;
+    const r1 = anatomy.diameterM / 2;
+    const ratio = anatomy.upperRatio ?? 1;
+    const upper = r1 * ratio;
+    radius = r1;
+    // From the tail up: each part takes its share of the length.
+    const order = [...anatomy.parts].reverse();
+    let y = 0;
+    const stages = order.filter((p) => p.kind === 'stage');
+    const placed = new Map<string, PartView>();
+    for (const part of order) {
+      if (part.inside) continue;
+      const span = part.share * length;
+      const number = stages.indexOf(part) + 1;
+      const wide = part.kind === 'nozzle' || (part.kind === 'stage' && number === 1);
+      const view: PartView = { part, group: new THREE.Group(), materials: [], skins: new Set(), y0: y, y1: y + span, radius: wide ? r1 : upper, apart: 0 };
+      placed.set(part.id, view);
+      y += span;
+    }
+    // A part drawn inside another (the warheads in the nose cone) shares its place.
+    for (const part of anatomy.parts) {
+      if (!part.inside) continue;
+      const host = placed.get(part.inside);
+      if (!host) continue;
+      placed.set(part.id, { part, group: new THREE.Group(), materials: [], skins: new Set(), y0: host.y0, y1: host.y1, radius: host.radius, apart: 0 });
+    }
+    // Pulled apart: each part a little further from the middle, the nose cone furthest, so
+    // that the warheads come out from under it.
+    const outer = order.filter((p) => !p.inside);
+    const step = length * 0.04;
+    outer.forEach((part, i) => {
+      placed.get(part.id)!.apart = (i - (outer.length - 1) / 2) * step;
+    });
+    for (const part of anatomy.parts) {
+      if (!part.inside) continue;
+      const host = placed.get(part.inside);
+      const view = placed.get(part.id);
+      if (host && view) {
+        view.apart = host.apart;
+        host.apart += length * 0.075;
+      }
+    }
+    for (const part of anatomy.parts) {
+      const view = placed.get(part.id);
+      if (!view) continue;
+      switch (part.kind) {
+        case 'stage':
+          buildStage(view, stages.indexOf(part) + 1, upper, ratio);
+          break;
+        case 'nozzle':
+          buildNozzles(view);
+          break;
+        case 'bus':
+          buildBus(view);
+          break;
+        case 'guidance':
+          buildGuidance(view);
+          break;
+        case 'warhead':
+          buildWarheads(view, Math.max(1, warheads), anatomy.warheadsToday ?? null);
+          break;
+        case 'nose':
+          buildNose(view);
+          break;
+      }
+      view.group.position.y = view.apart * shown;
+      body.add(view.group);
+      views.push(view);
+    }
+    body.position.y = -length / 2;
+    grid = new THREE.GridHelper(length * 4.4, 80, colors.grid[0], colors.grid[1]);
+    scene.add(grid);
+    scene.fog = new THREE.Fog(colors.background, length * 1.2, length * 3.9);
+    orient();
+  }
+
+  /** The floor sits under the weapon: below its side when it lies, below its tail when it stands. */
+  function placeGrid(): void {
+    if (!grid) return;
+    const tail = views.length ? Math.min(...views.map((v) => v.y0 + v.apart)) - length / 2 : -length / 2;
+    grid.position.y = upright ? tail - radius * 1.2 : -Math.max(radius * 3.7, length * 0.17);
+  }
+
+  /** In a tall free area (a phone held upright) the weapon stands, nose up; otherwise it lies, nose right. */
+  function orient(): void {
+    const area = free ?? { left: 0, top: 0, width, height };
+    upright = area.height > area.width * 1.15;
+    lying.rotation.z = upright ? 0 : -Math.PI / 2;
+    placeGrid();
+  }
+
+  // --- the camera ----------------------------------------------------------------------------
+
+  /** The point on the axis the camera looks at (metres from the middle), and how far away it stands. */
+  interface Shot {
+    s: number;
+    distance: number;
+  }
+
+  const vfov = THREE.MathUtils.degToRad(camera.fov);
+  function fit(spanX: number, spanY: number): number {
+    const area = free ?? { left: 0, top: 0, width, height };
+    const aspect = Math.max(0.2, area.width / Math.max(1, area.height));
+    // The camera's frame is the whole canvas; the part not under the panel is what counts.
+    const share = Math.max(0.2, area.height / Math.max(1, height));
+    const byHeight = spanY / (2 * Math.tan(vfov / 2) * share);
+    const byWidth = spanX / (2 * Math.tan(vfov / 2) * aspect * share);
+    return Math.max(byHeight, byWidth);
+  }
+
+  function shotFor(partId: string | null): Shot {
+    const view = partId ? views.find((v) => v.part.id === partId) : undefined;
+    if (!view) {
+      const spread = views.length ? Math.max(...views.map((v) => v.y1 + v.apart)) - Math.min(...views.map((v) => v.y0 + v.apart)) : length;
+      const along = spread * 1.08;
+      const across = radius * 2 * 3.2;
+      return { s: 0, distance: upright ? fit(across, along) : fit(along, across) };
+    }
+    const span = view.y1 - view.y0;
+    const mid = (view.y0 + view.y1) / 2 + view.apart - length / 2;
+    const along = Math.max(span * 1.6, radius * 4.5);
+    const across = radius * 2 * 3;
+    return { s: mid, distance: upright ? fit(across, along) : fit(along, across) };
+  }
+
+  /** A point on the weapon's axis, `s` metres from its middle. */
+  function onAxis(s: number, out: THREE.Vector3): THREE.Vector3 {
+    return upright ? out.set(0, s, 0) : out.set(s, 0, 0);
+  }
+
+  /** Where the camera stands for a shot: a little from the right and above. */
+  function cameraAt(shot: Shot, out: THREE.Vector3): THREE.Vector3 {
+    const d = shot.distance;
+    onAxis(shot.s, out);
+    return upright ? out.add(new THREE.Vector3(d * 0.22, d * 0.1, d * 0.965)) : out.add(new THREE.Vector3(d * 0.17, d * 0.2, d * 0.965));
+  }
+
+  function applyViewOffset(): void {
+    const area = free;
+    if (!area || area.width <= 0 || area.height <= 0) {
+      camera.clearViewOffset();
+      return;
+    }
+    const dx = area.left + area.width / 2 - width / 2;
+    const dy = area.top + area.height / 2 - height / 2;
+    camera.setViewOffset(width, height, -dx, -dy, width, height);
+  }
+
+  // --- drawing and moving -------------------------------------------------------------------
+
+  let frame = 0;
+  let shown = 0; // 0 assembled, 1 pulled apart
+  const move = {
+    from: { target: new THREE.Vector3(), camera: new THREE.Vector3(), apart: 0, light: new Map<string, number>() },
+    to: { target: new THREE.Vector3(), camera: new THREE.Vector3(), apart: 1, light: new Map<string, number>() },
+    start: 0,
+    duration: 0,
+  };
+  const light = new Map<string, number>();
+
+  function draw(): void {
+    frame = 0;
+    renderer.render(scene, camera);
+    options.onDraw?.();
+  }
+
+  function requestDraw(): void {
+    if (!frame) frame = requestAnimationFrame(tick);
+  }
+
+  function paint(): void {
+    const any = Math.max(0, ...light.values());
+    for (const view of views) {
+      const w = light.get(view.part.id) ?? 0;
+      const fade = any * (1 - w) * 0.72;
+      for (const m of view.materials) {
+        m.color.copy(m.userData.base as THREE.Color).lerp(dim, fade);
+        m.metalness = (m.userData.metal as number) * (1 - fade);
+        m.emissive.copy(AMBER).multiplyScalar(w * (view.skins.has(m) ? 0.05 : 0.014));
+      }
+      view.group.position.y = view.apart * shown;
+    }
+    const warheads = views.find((v) => v.part.kind === 'warhead');
+    const faint = warheads ? (light.get(warheads.part.id) ?? 0) : 0;
+    for (const m of ghosts) {
+      m.transparent = faint > 0;
+      m.opacity = 1 - 0.84 * faint;
+      m.depthWrite = faint < 0.5;
+    }
+    const nozzles = views.find((v) => v.part.kind === 'nozzle');
+    const burn = nozzles ? (light.get(nozzles.part.id) ?? 0) : 0;
+    for (const flame of gas) {
+      flame.visible = burn > 0.01;
+      (flame.material as THREE.MeshBasicMaterial).opacity = (flame.userData.opacity as number) * burn;
+    }
+  }
+
+  const ease = (x: number): number => x * x * (3 - 2 * x);
+
+  function tick(now: number): void {
+    frame = 0;
+    if (move.duration > 0) {
+      const k = Math.min(1, (now - move.start) / move.duration);
+      const e = ease(k);
+      controls.target.lerpVectors(move.from.target, move.to.target, e);
+      camera.position.lerpVectors(move.from.camera, move.to.camera, e);
+      shown = move.from.apart + (move.to.apart - move.from.apart) * e;
+      placeGrid();
+      for (const view of views) {
+        const id = view.part.id;
+        light.set(id, (move.from.light.get(id) ?? 0) + ((move.to.light.get(id) ?? 0) - (move.from.light.get(id) ?? 0)) * e);
+      }
+      camera.lookAt(controls.target);
+      paint();
+      if (k >= 1) move.duration = 0;
+      else frame = requestAnimationFrame(tick);
+    }
+    renderer.render(scene, camera);
+    options.onDraw?.();
+  }
+
+  /** Moves the camera to a shot and lights a part, smoothly unless motion is to be gentle. */
+  function go(partId: string | null, apart: number, duration: number): void {
+    const shot = shotFor(partId);
+    move.from.target.copy(controls.target);
+    move.from.camera.copy(camera.position);
+    move.from.apart = shown;
+    move.from.light = new Map(light);
+    onAxis(shot.s, move.to.target);
+    cameraAt(shot, move.to.camera);
+    move.to.apart = apart;
+    move.to.light = new Map(views.map((v) => [v.part.id, v.part.id === partId ? 1 : 0]));
+    move.start = performance.now();
+    move.duration = options.reducedMotion ? 1 : duration;
+    requestDraw();
+  }
+
+  // --- picking a part -------------------------------------------------------------------------
+
+  const ray = new THREE.Raycaster();
+  let down: { x: number; y: number } | null = null;
+  const onPointerDown = (event: PointerEvent): void => {
+    down = { x: event.clientX, y: event.clientY };
+  };
+  const onPointerUp = (event: PointerEvent): void => {
+    if (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 6) {
+      down = null;
+      return;
+    }
+    down = null;
+    const rect = canvas.getBoundingClientRect();
+    const pointer = new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+    ray.setFromCamera(pointer, camera);
+    const hit = ray.intersectObjects(body.children, true).find((h) => h.object.visible && typeof h.object.userData.part === 'string');
+    if (hit) options.onPick(hit.object.userData.part as string);
+  };
+  canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointerup', onPointerUp);
+  controls.addEventListener('change', requestDraw);
+
+  // --- size -------------------------------------------------------------------------------------
+
+  function resize(): void {
+    width = Math.max(1, canvas.clientWidth);
+    height = Math.max(1, canvas.clientHeight);
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    applyViewOffset();
+    camera.updateProjectionMatrix();
+    const before = upright;
+    orient();
+    controls.minDistance = radius * 3;
+    controls.maxDistance = Math.max(length * 6, shotFor(null).distance * 1.6);
+    if (move.duration === 0 || before !== upright) {
+      // Keep the shot, at the distance that now fits.
+      move.duration = 0;
+      const shot = shotFor(lit);
+      onAxis(shot.s, controls.target);
+      cameraAt(shot, camera.position);
+      camera.lookAt(controls.target);
+    }
+    requestDraw();
+  }
+
+  let lastSize = '';
+  const observer = new ResizeObserver(() => {
+    const size = `${canvas.clientWidth}x${canvas.clientHeight}`;
+    if (size === lastSize) return;
+    lastSize = size;
+    resize();
+  });
+  observer.observe(canvas);
+
+  const anchorPoint = new THREE.Vector3();
+  return {
+    setAnatomy(anatomy, warheads) {
+      build(anatomy, warheads);
+      lit = null;
+      light.clear();
+      shown = 0;
+      resize();
+      // Open: the whole weapon, then its parts move a little apart.
+      const whole = shotFor(null);
+      onAxis(whole.s, controls.target);
+      cameraAt(whole, camera.position);
+      camera.lookAt(controls.target);
+      paint();
+      go(null, 1, 1400);
+    },
+    setHighlight(partId) {
+      if (partId === lit) return;
+      lit = partId;
+      go(partId, 1, 900);
+    },
+    setFreeArea(area) {
+      free = area;
+      resize();
+    },
+    anchor() {
+      const view = lit ? views.find((v) => v.part.id === lit) : undefined;
+      if (!view || (light.get(view.part.id) ?? 0) < 0.05) return null;
+      // The upper side of a lying weapon, the right side of a standing one, in the middle of the part.
+      const y = (view.y0 + view.y1) / 2 + view.apart * shown;
+      const r = view.part.kind === 'warhead' ? view.radius * 0.55 : view.part.kind === 'nose' ? view.radius * 0.8 : view.radius;
+      anchorPoint.set(upright ? r : -r, y, 0);
+      body.localToWorld(anchorPoint);
+      anchorPoint.project(camera);
+      if (anchorPoint.z > 1) return null;
+      return { x: ((anchorPoint.x + 1) / 2) * width, y: ((1 - anchorPoint.y) / 2) * height, side: upright ? 'right' : 'up' };
+    },
+    resize,
+    dispose() {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      frame = 0;
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointerup', onPointerUp);
+      controls.dispose();
+      clear();
+      renderer.dispose();
+    },
+  };
+}

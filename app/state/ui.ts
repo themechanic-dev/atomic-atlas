@@ -8,8 +8,8 @@ export const panelOpen = signal(true);
 /** Width in pixels from which the panel sits beside the map instead of over its lower half. */
 export const WIDE_LAYOUT = 900;
 
-/** Which simulator is on screen. */
-export type Mode = 'detonation' | 'missiles' | 'accident';
+/** Which simulator is on screen, or the view inside the weapons. */
+export type Mode = 'detonation' | 'missiles' | 'accident' | 'inside';
 export const mode = signal<Mode>('detonation');
 
 /** Ground range of the point shown in the close view, metres; null while it is closed. */

@@ -167,7 +167,7 @@ export function parseSession(raw: string | null): Session | null {
   const weapon = typeof m.missileId === 'string' ? weaponById(m.missileId) : null;
   const launch = point(m.launchPoint);
   return {
-    mode: isOneOf(data.mode, ['detonation', 'missiles', 'accident'] as const) ? data.mode : 'detonation',
+    mode: isOneOf(data.mode, ['detonation', 'missiles', 'accident', 'inside'] as const) ? data.mode : 'detonation',
     detonation: {
       form: parseForm(d.form),
       groundZero: groundZeroAt,

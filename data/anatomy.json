@@ -1,0 +1,111 @@
+[
+  {
+    "id": "lgm-30g-minuteman-iii",
+    "template": "ballistic",
+    "spoken": {
+      "en": "Minuteman Three",
+      "el": "Μίνιτμαν Τρία"
+    },
+    "lengthM": 18.2,
+    "diameterM": 1.7,
+    "massKg": 34467,
+    "upperRatio": 0.79,
+    "warheadsToday": 1,
+    "parts": [
+      {
+        "id": "nose",
+        "kind": "nose",
+        "share": 0.174
+      },
+      {
+        "id": "warheads",
+        "kind": "warhead",
+        "share": 0,
+        "inside": "nose"
+      },
+      {
+        "id": "guidance",
+        "kind": "guidance",
+        "share": 0.023
+      },
+      {
+        "id": "bus",
+        "kind": "bus",
+        "share": 0.036,
+        "propellant": "liquid",
+        "name": "Rocketdyne RS-14"
+      },
+      {
+        "id": "stage3",
+        "kind": "stage",
+        "share": 0.121,
+        "propellant": "solid",
+        "name": "SR73"
+      },
+      {
+        "id": "stage2",
+        "kind": "stage",
+        "share": 0.203,
+        "propellant": "solid",
+        "name": "Aerojet SR19"
+      },
+      {
+        "id": "stage1",
+        "kind": "stage",
+        "share": 0.379,
+        "propellant": "solid",
+        "name": "Thiokol M55"
+      },
+      {
+        "id": "nozzles",
+        "kind": "nozzle",
+        "share": 0.064,
+        "count": 4
+      }
+    ],
+    "drawing": "diagram",
+    "sources": [
+      {
+        "title": "Minuteman III",
+        "publisher": "CSIS Missile Threat",
+        "date": "2024-04",
+        "url": "https://missilethreat.csis.org/missile/minuteman-iii/",
+        "covers": [
+          "lengthM",
+          "massKg",
+          "stages"
+        ]
+      },
+      {
+        "title": "Boeing SM-80/LGM-30 Minuteman",
+        "publisher": "Directory of U.S. Military Rockets and Missiles",
+        "date": "2006-04",
+        "url": "https://www.designation-systems.net/dusrm/m-30.html",
+        "covers": [
+          "lengthM",
+          "diameterM",
+          "stages",
+          "bus"
+        ]
+      },
+      {
+        "title": "Minuteman III diagram (exploded view, from nukestrat.com Minuteman.pdf p. 34)",
+        "publisher": "Wikimedia Commons",
+        "date": "2009-04",
+        "url": "https://commons.wikimedia.org/wiki/File:Minuteman_III_diagram.png",
+        "covers": [
+          "drawing"
+        ]
+      },
+      {
+        "title": "United States nuclear weapons, 2026",
+        "publisher": "Bulletin of the Atomic Scientists / FAS Nuclear Notebook",
+        "date": "2026-03",
+        "url": "https://thebulletin.org/premium/2026-03/united-states-nuclear-weapons-2026/",
+        "covers": [
+          "warheadsToday"
+        ]
+      }
+    ]
+  }
+]

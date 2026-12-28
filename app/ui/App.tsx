@@ -6,6 +6,7 @@ import { t } from '../i18n';
 import { openExternal, platform, syncNativeTheme } from '../lib/platform';
 import { MapView } from '../map/MapView';
 import { settings } from '../state/settings';
+import { isNew, markSeen } from '../state/news';
 import { detonation } from '../state/simulation';
 import { mode, panelOpen, type Mode } from '../state/ui';
 import { AccidentPanel } from './AccidentPanel';
@@ -14,6 +15,7 @@ import { CatalogDialog } from './CatalogDialog';
 import { CloseupDialog } from './CloseupDialog';
 import { IconButton, Segmented } from './controls';
 import { HowDialog } from './HowDialog';
+import { InsidePanel } from './InsidePanel';
 import { assistantSupported } from '../state/assistant';
 import { assistantQuestion } from '../state/ui';
 import { AssistantDialog } from './AssistantDialog';
@@ -32,6 +34,8 @@ type DialogName = 'settings' | 'catalog' | 'assistant' | 'downloads' | null;
 
 // The globe brings a large library with it, so it is loaded when first needed.
 const GlobeView = lazy(() => import('../globe/GlobeView'));
+// So does the picture of the weapons inside (three.js).
+const InsideView = lazy(() => import('../inside/InsideView'));
 
 /**
  * The grip at the top of the panel on narrow screens: a finger drags the panel down to put
@@ -77,7 +81,10 @@ export function App() {
   const [globeLoaded, setGlobeLoaded] = useState(false);
   useEffect(() => {
     if (current === 'missiles') setGlobeLoaded(true);
+    // The "New" mark on the button goes once the view has been opened, for good.
+    if (current === 'inside') markSeen('inside');
   }, [current]);
+  const mapShown = current === 'detonation' || current === 'accident';
   const theme = settings.value.theme;
 
   useEffect(() => {
@@ -109,6 +116,7 @@ export function App() {
               { value: 'detonation', label: t('app.mode.detonation') },
               { value: 'missiles', label: t('app.mode.missiles') },
               { value: 'accident', label: t('app.mode.accident') },
+              { value: 'inside', label: t('app.mode.inside'), badge: isNew('inside') ? t('app.new') : undefined },
             ]}
             testId="mode"
           />
@@ -125,13 +133,20 @@ export function App() {
       <div class="hazard-stripe" aria-hidden="true" />
 
       <main class={`stage${open ? ' panel-open' : ''}`}>
-        <div class={`view${current !== 'missiles' ? '' : ' is-hidden'}`}>
+        <div class={`view${mapShown ? '' : ' is-hidden'}`}>
           <MapView />
         </div>
         {globeLoaded ? (
           <div class={`view view-globe${current === 'missiles' ? '' : ' is-hidden'}`}>
             <Suspense fallback={null}>
               <GlobeView active={current === 'missiles'} />
+            </Suspense>
+          </div>
+        ) : null}
+        {current === 'inside' ? (
+          <div class="view view-inside">
+            <Suspense fallback={null}>
+              <InsideView />
             </Suspense>
           </div>
         ) : null}
@@ -155,6 +170,8 @@ export function App() {
               </>
             ) : current === 'missiles' ? (
               <MissilePanel />
+            ) : current === 'inside' ? (
+              <InsidePanel />
             ) : (
               <AccidentPanel />
             )}
@@ -167,7 +184,7 @@ export function App() {
           </button>
         )}
         <div class="map-hint" data-testid="map-hint">
-          {t(current === 'detonation' ? 'map.hint' : current === 'missiles' ? 'globe.hint' : 'accident.map.hint')}
+          {t(current === 'detonation' ? 'map.hint' : current === 'missiles' ? 'globe.hint' : current === 'inside' ? 'inside.hint' : 'accident.map.hint')}
         </div>
       </main>
 
