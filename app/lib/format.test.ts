@@ -17,10 +17,11 @@ describe('formatDose', () => {
   });
 
   it('never shows a dose too small to read as 0', () => {
+    // "<" is held to its number by a no-break space (U+00A0).
     // Before: 1.5e-5 rad read "0.000015 rad (0 Gy)" and 1e-8 rad read "0 rad (0 Gy)".
-    expect(formatDose(1.5e-5)).toBe('< 0.001 rad (< 0.00001 Gy)');
-    expect(formatDose(1e-8)).toBe('< 0.001 rad (< 0.00001 Gy)');
-    expect(formatDose(0)).toBe('< 0.001 rad (< 0.00001 Gy)');
+    expect(formatDose(1.5e-5)).toBe('<\u00a00.001 rad (<\u00a00.00001 Gy)');
+    expect(formatDose(1e-8)).toBe('<\u00a00.001 rad (<\u00a00.00001 Gy)');
+    expect(formatDose(0)).toBe('<\u00a00.001 rad (<\u00a00.00001 Gy)');
     expect(formatDose(Number.NaN)).toBe('–');
   });
 });
@@ -28,19 +29,19 @@ describe('formatDose', () => {
 describe('formatRange', () => {
   it('shows both ends when they read differently', () => {
     expect(formatRange(120, 450, formatDose)).toBe('120 rad (1.2 Gy) – 450 rad (4.5 Gy)');
-    expect(formatRange(1e-5, 0.0139, formatDose)).toBe('< 0.001 rad (< 0.00001 Gy) – 0.0139 rad (0.000139 Gy)');
+    expect(formatRange(1e-5, 0.0139, formatDose)).toBe('<\u00a00.001 rad (<\u00a00.00001 Gy) – 0.0139 rad (0.000139 Gy)');
   });
 
   it('shows one value when both ends read the same', () => {
     // Far from the burst the initial dose is a tiny fraction of a rad at either end.
-    expect(formatRange(1e-10, 4e-10, formatDose)).toBe('< 0.001 rad (< 0.00001 Gy)');
+    expect(formatRange(1e-10, 4e-10, formatDose)).toBe('<\u00a00.001 rad (<\u00a00.00001 Gy)');
     // 7 km from Nagasaki: this pair read "0 rad (0 Gy) – 0.000015 rad (0 Gy)".
-    expect(formatRange(2e-7, 1.5e-5, formatDose)).toBe('< 0.001 rad (< 0.00001 Gy)');
+    expect(formatRange(2e-7, 1.5e-5, formatDose)).toBe('<\u00a00.001 rad (<\u00a00.00001 Gy)');
   });
 
   it('follows the language for the numbers', () => {
     settings.value = { ...DEFAULT_SETTINGS, language: 'el' };
     expect(formatRange(1.5, 2.5, formatDose)).toBe('1,5 rad (0,015 Gy) – 2,5 rad (0,025 Gy)');
-    expect(formatRange(1e-10, 4e-10, formatDose)).toBe('< 0,001 rad (< 0,00001 Gy)');
+    expect(formatRange(1e-10, 4e-10, formatDose)).toBe('<\u00a00,001 rad (<\u00a00,00001 Gy)');
   });
 });

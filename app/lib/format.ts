@@ -111,7 +111,8 @@ const DOSE_FLOOR_RAD = 0.001;
 /** A dose in rad, with gray alongside (1 Gy = 100 rad). */
 export function formatDose(rad: number): string {
   if (!Number.isFinite(rad)) return '–';
-  if (rad < DOSE_FLOOR_RAD) return `< ${formatNumber(DOSE_FLOOR_RAD, 3)} rad (< ${formatNumber(DOSE_FLOOR_RAD / 100, 3)} Gy)`;
+  // A no-break space keeps "<" on the line of its number when a narrow card wraps the text.
+  if (rad < DOSE_FLOOR_RAD) return `<\u00a0${formatNumber(DOSE_FLOOR_RAD, 3)} rad (<\u00a0${formatNumber(DOSE_FLOOR_RAD / 100, 3)} Gy)`;
   return `${formatNumber(rad, 3)} rad (${formatNumber(rad / 100, 3)} Gy)`;
 }
 
