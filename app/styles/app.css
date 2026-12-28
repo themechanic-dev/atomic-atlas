@@ -583,18 +583,19 @@ p {
   position: relative;
 }
 
+/* Over the button's corner, clear of its name: the top of the name's line starts 4px down. */
 .segmented-badge {
   position: absolute;
-  top: -8px;
+  top: -9px;
   right: -5px;
   padding: 1px 5px;
   border-radius: 999px;
   background: var(--accent);
   color: var(--accent-ink);
   box-shadow: 0 0 0 2px var(--surface);
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 750;
-  line-height: 1.35;
+  line-height: 1.15;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   pointer-events: none;
@@ -1731,6 +1732,39 @@ p {
   }
 }
 
+/* The same steps when the bar finds the views do not fit beside the rest (see topbarFit.ts):
+   a long language or a wide system font in a narrow window. */
+.topbar[data-fit='compact'] .brand-text,
+.topbar[data-fit='stacked'] .brand-text {
+  display: none;
+}
+
+.topbar[data-fit='stacked'] {
+  height: auto;
+  flex-wrap: wrap;
+  row-gap: 0;
+  padding-bottom: 8px;
+}
+
+.topbar[data-fit='stacked'] .topbar-actions {
+  min-height: 52px;
+  align-items: center;
+}
+
+.topbar[data-fit='stacked'] .topbar-modes {
+  order: 3;
+  flex-basis: 100%;
+}
+
+.topbar[data-fit='stacked'] .topbar-modes .segmented {
+  flex: 1;
+}
+
+.topbar[data-fit='stacked'] .topbar-modes .segmented button {
+  flex: 1 1 auto;
+  padding: 4px 6px;
+}
+
 @media (max-width: 899px) {
 
   .panel {
@@ -2060,49 +2094,6 @@ p {
   }
 }
 
-/* WebView 94–110 (Android phones that never update it) has no color-mix(). A declaration with
-   color-mix() and var() then counts as unset, not as skipped: the panels over the map lost their
-   background and the table rows their lines. These are the same colours without the see-through. */
-@supports not (color: color-mix(in srgb, red 50%, transparent)) {
-  .map-hint,
-  .closeup-clock,
-  .closeup-arrow,
-  .closeup-legend,
-  .busy-card {
-    background: var(--surface);
-  }
-
-  /* A dot of the colour inside the ring instead of a pale fill. */
-  .swatch {
-    padding: 3px;
-    background: var(--swatch);
-    background-clip: content-box;
-  }
-
-  /* The fireball's stays a full disc, as everywhere else. */
-  .swatch-fireball {
-    padding: 0;
-    background-clip: border-box;
-  }
-
-  .mini-table td {
-    border-bottom: 1px solid var(--border);
-  }
-
-  .tag-active {
-    border-color: var(--blue);
-  }
-
-  .tag-estimate {
-    border-color: var(--warn);
-  }
-
-  .maplibregl-ctrl-scale,
-  .maplibregl-ctrl-attrib {
-    background: var(--surface) !important;
-  }
-}
-
 /* --- Inside: a weapon cut open ------------------------------------------------ */
 
 .view-inside {
@@ -2168,7 +2159,7 @@ p {
 .inside-caption {
   position: absolute;
   left: calc(var(--free-left, 0px) + var(--free-width, 100%) / 2);
-  top: calc(var(--free-top, 0px) + var(--free-height, 100%) - 52px);
+  top: calc(var(--free-top, 0px) + var(--free-height, 100%) - var(--caption-gap, 52px));
   transform: translate(-50%, -100%);
   width: max-content;
   max-width: min(620px, calc(var(--free-width, 100%) - 32px));
@@ -2183,6 +2174,29 @@ p {
   text-align: center;
   pointer-events: none;
   z-index: 2;
+}
+
+/* Measures the room the longest words need; never seen. */
+.inside-caption.is-sample {
+  visibility: hidden;
+}
+
+@media (max-width: 599px) {
+  .inside-caption {
+    padding: 8px 12px;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+}
+
+/* A phone on its side: little height, so smaller and wider words leave room for the picture. */
+@media (max-height: 480px) {
+  .inside-caption {
+    max-width: min(760px, calc(var(--free-width, 100%) - 24px));
+    padding: 6px 12px;
+    font-size: 13px;
+    line-height: 1.35;
+  }
 }
 
 .inside-failed {
@@ -2360,4 +2374,53 @@ p {
 
 .inside-sources a {
   color: var(--blue);
+}
+
+/* WebView 94–110 (Android phones that never update it) has no color-mix(). A declaration with
+   color-mix() and var() then counts as unset, not as skipped: the panels over the map lost their
+   background and the table rows their lines. These are the same colours without the see-through. */
+@supports not (color: color-mix(in srgb, red 50%, transparent)) {
+  .map-hint,
+  .closeup-clock,
+  .closeup-arrow,
+  .closeup-legend,
+  .busy-card,
+  .inside-tag,
+  .inside-caption {
+    background: var(--surface);
+  }
+
+  .inside-parts li.is-lit button {
+    background: var(--surface-3);
+  }
+
+  /* A dot of the colour inside the ring instead of a pale fill. */
+  .swatch {
+    padding: 3px;
+    background: var(--swatch);
+    background-clip: content-box;
+  }
+
+  /* The fireball's stays a full disc, as everywhere else. */
+  .swatch-fireball {
+    padding: 0;
+    background-clip: border-box;
+  }
+
+  .mini-table td {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tag-active {
+    border-color: var(--blue);
+  }
+
+  .tag-estimate {
+    border-color: var(--warn);
+  }
+
+  .maplibregl-ctrl-scale,
+  .maplibregl-ctrl-attrib {
+    background: var(--surface) !important;
+  }
 }

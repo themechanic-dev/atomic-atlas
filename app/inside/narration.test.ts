@@ -13,7 +13,7 @@ function inLanguage(language: Language): void {
 afterEach(() => inLanguage('en'));
 
 /** A text with a key left in it, a placeholder not filled, or a number gone wrong. */
-const broken = /\binside\.|\bspeech\.|\{\w+\}|undefined|NaN|null/;
+const broken = /\b(inside|speech)\.[a-z]|\{\w+\}|undefined|NaN|null/;
 
 describe('inside narration', () => {
   for (const language of ['en', 'el'] as const) {

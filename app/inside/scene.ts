@@ -87,6 +87,8 @@ interface PartView {
   radius: number;
   /** How far the part moves along the axis in the pulled-apart picture. */
   apart: number;
+  /** Where its label points, when that is not the middle of its outer side (the warhead it carries). */
+  mark?: { at: THREE.Vector3; reach: number };
 }
 
 /** A lathe whose corners stay sharp along the profile and smooth around it. */
@@ -375,6 +377,7 @@ export function createInsideScene(canvas: HTMLCanvasElement, options: InsideScen
       const stripe = material(view, COLOR.warheadBand, { rough: 0.5 });
       const profile = [[0, 0], [base, 0], [base, tall * 0.03], [base * 0.13, tall * 0.964], [0, tall]].map(([x, y]) => new THREE.Vector2(x, y));
       const cone = mesh(view, hardLathe(profile, 44, 0, Math.PI * 2), shell, Math.sin(k) * ring, y0 + 0.08, Math.cos(k) * ring);
+      if (i === 0) view.mark = { at: new THREE.Vector3(Math.sin(k) * ring, y0 + 0.08 + tall * 0.32, Math.cos(k) * ring), reach: base * 0.8 };
       const band = mesh(view, new THREE.CylinderGeometry(base * 0.836, base * 0.893, tall * 0.054, 44, 1, true), stripe, Math.sin(k) * ring, y0 + 0.08 + tall * 0.18, Math.cos(k) * ring);
       // The ones a missile no longer carries today turn faint while the warheads are explained.
       if (today !== null && i >= today) {
@@ -533,14 +536,97 @@ export function createInsideScene(canvas: HTMLCanvasElement, options: InsideScen
     return Math.max(byHeight, byWidth);
   }
 
+  const probe = new THREE.PerspectiveCamera();
+  const corner = new THREE.Vector3();
+
+  /** The corners of the boxes round the parts as drawn pulled apart, in the scene's space. */
+  function corners(): THREE.Vector3[] {
+    lying.updateMatrixWorld(true);
+    const out: THREE.Vector3[] = [];
+    for (const view of views) {
+      if (view.part.inside) continue;
+      const r = view.radius;
+      for (const y of [view.y0 + view.apart, view.y1 + view.apart]) {
+        for (const x of [-r, r]) {
+          for (const z of [-r, r]) out.push(body.localToWorld(new THREE.Vector3(x, y, z)));
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Where the corners fall on the canvas, in pixels, seen from a shot. */
+  function seen(points: THREE.Vector3[], shot: Shot): { left: number; right: number; top: number; bottom: number; behind: boolean } {
+    probe.copy(camera);
+    onAxis(shot.s, corner);
+    cameraAt(shot, probe.position);
+    probe.lookAt(corner);
+    probe.updateMatrixWorld(true);
+    const box = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity, behind: false };
+    for (const point of points) {
+      corner.copy(point).project(probe);
+      if (corner.z > 1 || corner.z < -1) box.behind = true;
+      const x = ((corner.x + 1) / 2) * width;
+      const y = ((1 - corner.y) / 2) * height;
+      box.left = Math.min(box.left, x);
+      box.right = Math.max(box.right, x);
+      box.top = Math.min(box.top, y);
+      box.bottom = Math.max(box.bottom, y);
+    }
+    return box;
+  }
+
+  /**
+   * The whole weapon, pulled apart, as large as the free area allows with a margin, its middle
+   * in the middle of that area. Measured on the drawn corners, so that the end nearer the camera,
+   * which looks larger, and the nose cone moved furthest out are both inside the picture.
+   */
+  function wholeShot(): Shot {
+    const area = free ?? { left: 0, top: 0, width, height };
+    const points = corners();
+    const outer = views.filter((v) => !v.part.inside);
+    if (!points.length || !outer.length) return { s: 0, distance: fit(length, length) };
+    // A little room at every side. (The free area already ends above the words, the hint and
+    // the button that brings the panel back.)
+    const side = Math.max(12, area.width * 0.05);
+    const edge = Math.max(8, area.height * 0.06);
+    const room = {
+      left: area.left + side,
+      right: area.left + area.width - side,
+      top: area.top + edge,
+      bottom: area.top + area.height - edge,
+    };
+    const fits = (shot: Shot): boolean => {
+      const box = seen(points, shot);
+      return !box.behind && box.left >= room.left && box.right <= room.right && box.top >= room.top && box.bottom <= room.bottom;
+    };
+    const lo = Math.min(...outer.map((v) => v.y0 + v.apart));
+    const hi = Math.max(...outer.map((v) => v.y1 + v.apart));
+    const shot: Shot = { s: (lo + hi) / 2 - length / 2, distance: 1 };
+    const farthest = camera.far * 0.9;
+    const nearest = radius * 2;
+    for (let round = 0; round < 4; round++) {
+      let near = nearest;
+      let far = farthest;
+      for (let i = 0; i < 30; i++) {
+        shot.distance = (near + far) / 2;
+        if (fits(shot)) far = shot.distance;
+        else near = shot.distance;
+      }
+      shot.distance = far;
+      if (round === 3) break;
+      // Move along the axis until the drawn weapon sits in the middle of the room.
+      const box = seen(points, shot);
+      const perPixel = (2 * shot.distance * Math.tan(vfov / 2)) / height;
+      if (upright) shot.s -= ((box.top + box.bottom) / 2 - (room.top + room.bottom) / 2) * perPixel;
+      else shot.s += ((box.left + box.right) / 2 - (room.left + room.right) / 2) * perPixel;
+    }
+    return shot;
+  }
+
   function shotFor(partId: string | null): Shot {
     const view = partId ? views.find((v) => v.part.id === partId) : undefined;
-    if (!view) {
-      const spread = views.length ? Math.max(...views.map((v) => v.y1 + v.apart)) - Math.min(...views.map((v) => v.y0 + v.apart)) : length;
-      const along = spread * 1.08;
-      const across = radius * 2 * 3.2;
-      return { s: 0, distance: upright ? fit(across, along) : fit(along, across) };
-    }
+    if (!view) return wholeShot();
     const span = view.y1 - view.y0;
     const mid = (view.y0 + view.y1) / 2 + view.apart - length / 2;
     const along = Math.max(span * 1.6, radius * 4.5);
@@ -582,12 +668,6 @@ export function createInsideScene(canvas: HTMLCanvasElement, options: InsideScen
     duration: 0,
   };
   const light = new Map<string, number>();
-
-  function draw(): void {
-    frame = 0;
-    renderer.render(scene, camera);
-    options.onDraw?.();
-  }
 
   function requestDraw(): void {
     if (!frame) frame = requestAnimationFrame(tick);
@@ -639,6 +719,12 @@ export function createInsideScene(canvas: HTMLCanvasElement, options: InsideScen
       paint();
       if (k >= 1) move.duration = 0;
       else frame = requestAnimationFrame(tick);
+    }
+    // The floor fades out behind the weapon, however far the camera stands.
+    if (scene.fog instanceof THREE.Fog) {
+      const away = camera.position.distanceTo(controls.target);
+      scene.fog.near = away + length * 0.6;
+      scene.fog.far = away + length * 3.2;
     }
     renderer.render(scene, camera);
     options.onDraw?.();
@@ -745,9 +831,14 @@ export function createInsideScene(canvas: HTMLCanvasElement, options: InsideScen
       const view = lit ? views.find((v) => v.part.id === lit) : undefined;
       if (!view || (light.get(view.part.id) ?? 0) < 0.05) return null;
       // The upper side of a lying weapon, the right side of a standing one, in the middle of the part.
-      const y = (view.y0 + view.y1) / 2 + view.apart * shown;
-      const r = view.part.kind === 'warhead' ? view.radius * 0.55 : view.part.kind === 'nose' ? view.radius * 0.8 : view.radius;
-      anchorPoint.set(upright ? r : -r, y, 0);
+      const lift = view.apart * shown;
+      if (view.mark) {
+        const { at, reach } = view.mark;
+        anchorPoint.set(at.x + (upright ? reach : -reach), at.y + lift, at.z);
+      } else {
+        const r = view.part.kind === 'nose' ? view.radius * 0.8 : view.radius;
+        anchorPoint.set(upright ? r : -r, (view.y0 + view.y1) / 2 + lift, 0);
+      }
       body.localToWorld(anchorPoint);
       anchorPoint.project(camera);
       if (anchorPoint.z > 1) return null;

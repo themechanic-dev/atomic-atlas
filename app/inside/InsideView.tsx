@@ -1,20 +1,36 @@
 // The picture of the "Inside" view: the cut-open weapon, the label of the lit part, and the
 // words being said. Loaded with three.js when the view first opens.
 
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { explainPart, insideAnatomy, insideCaption, insidePart, insideWeapon } from '../state/inside';
 import { prefersReducedMotion, settings } from '../state/settings';
 import { panelOpen } from '../state/ui';
-import { partTitle } from './narration';
+import { partTitle, tourLines } from './narration';
 import { createInsideScene, type FreeArea, type InsideSceneHandle } from './scene';
+
+/** How far above the free area's bottom the words stand: clear of the hint, where it shows. */
+function captionGap(root: HTMLElement, free: FreeArea): number {
+  const hint = document.querySelector<HTMLElement>('[data-testid="map-hint"]');
+  if (!hint || getComputedStyle(hint).display === 'none') return 8;
+  const box = root.getBoundingClientRect();
+  const h = hint.getBoundingClientRect();
+  const across = Math.min(h.right, box.left + free.left + free.width) - Math.max(h.left, box.left + free.left);
+  const bottom = box.top + free.top + free.height;
+  return across > 0 && h.top < bottom ? Math.max(8, bottom - h.top + 10) : 8;
+}
 
 /** The part of the view the panel leaves free: beside it on a wide screen, above it on a phone. */
 function freeArea(root: HTMLElement): FreeArea {
   const box = root.getBoundingClientRect();
   const whole = { left: 0, top: 0, width: box.width, height: box.height };
   const panel = document.querySelector<HTMLElement>('[data-testid="panel"]');
-  if (!panel || !panelOpen.value) return whole;
+  if (!panel || !panelOpen.value) {
+    // With the panel away on a phone, the button that brings it back sits at the bottom.
+    const peek = document.querySelector<HTMLElement>('[data-testid="panel-peek"]')?.getBoundingClientRect();
+    if (peek && peek.height > 0 && peek.top > box.top + 140) whole.height = Math.min(whole.height, peek.top - box.top - 10);
+    return whole;
+  }
   const p = panel.getBoundingClientRect();
   const overlapX = Math.min(p.right, box.right) - Math.max(p.left, box.left);
   const overlapY = Math.min(p.bottom, box.bottom) - Math.max(p.top, box.top);
@@ -33,6 +49,7 @@ export default function InsideView() {
   const dot = useRef<SVGCircleElement>(null);
   const scene = useRef<InsideSceneHandle | null>(null);
   const area = useRef<FreeArea | null>(null);
+  const sample = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
   const theme = settings.value.theme;
   const gentle = prefersReducedMotion();
@@ -41,6 +58,12 @@ export default function InsideView() {
   const lit = insidePart.value;
   const caption = insideCaption.value;
   const open = panelOpen.value;
+  const language = settings.value.language;
+  // The longest words this weapon has: the room kept for the words under the picture fits them.
+  const longest = useMemo(
+    () => (anatomy && weapon ? tourLines(anatomy, weapon).reduce((a, b) => (b.text.length > a.length ? b.text : a), '') : ''),
+    [anatomy, weapon, language],
+  );
 
   // The label follows the lit part on every drawing of the picture.
   const place = (): void => {
@@ -82,16 +105,24 @@ export default function InsideView() {
     line.current.style.opacity = dot.current.style.opacity = '1';
   };
 
+  // The words go at the bottom of the free area, and the picture is framed in what is left above
+  // them, so that on a phone they never cover the weapon. A lying weapon needs little height:
+  // only where not even that would be left are the words laid over the picture.
   const measure = (): void => {
     if (!root.current) return;
     const free = freeArea(root.current);
-    area.current = free;
+    const gap = captionGap(root.current, free);
     const style = root.current.style;
     style.setProperty('--free-left', `${free.left}px`);
     style.setProperty('--free-top', `${free.top}px`);
     style.setProperty('--free-width', `${free.width}px`);
     style.setProperty('--free-height', `${free.height}px`);
-    scene.current?.setFreeArea(free);
+    style.setProperty('--caption-gap', `${gap}px`);
+    const words = sample.current?.offsetHeight ?? 0;
+    const left = free.height - (words ? words + gap + 10 : 0);
+    const picture = left >= 48 ? { ...free, height: left } : free;
+    area.current = picture;
+    scene.current?.setFreeArea(picture);
   };
 
   useEffect(() => {
@@ -119,6 +150,10 @@ export default function InsideView() {
   useEffect(() => {
     scene.current?.setHighlight(lit);
   }, [lit]);
+
+  useEffect(() => {
+    measure();
+  }, [longest]);
 
   // The free area changes with the window, the panel opening and closing, and its slide.
   useEffect(() => {
@@ -154,6 +189,9 @@ export default function InsideView() {
           {caption}
         </div>
       ) : null}
+      <div class="inside-caption is-sample" ref={sample} aria-hidden="true">
+        {longest}
+      </div>
       {failed ? <p class="inside-failed">{t('inside.failed')}</p> : null}
     </div>
   );

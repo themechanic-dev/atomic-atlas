@@ -1,7 +1,7 @@
 // The frame of the app: top bar, map, side panel, dialogs.
 
 import { lazy, Suspense } from 'preact/compat';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { openExternal, platform, syncNativeTheme } from '../lib/platform';
 import { MapView } from '../map/MapView';
@@ -26,6 +26,7 @@ import { MissilePanel } from './MissilePanel';
 import { ResultsPanel } from './ResultsPanel';
 import { ScenarioPanel } from './ScenarioPanel';
 import { SettingsDialog } from './SettingsDialog';
+import { useTopbarFit } from './topbarFit';
 
 /** The help chat of The Mechanic's projects, opened on this one. */
 const HELP_URL = 'https://themechanic.store/help/?project=atomic-atlas';
@@ -86,6 +87,8 @@ export function App() {
   }, [current]);
   const mapShown = current === 'detonation' || current === 'accident';
   const theme = settings.value.theme;
+  const bar = useRef<HTMLElement>(null);
+  useTopbarFit(bar, [settings.value.language, !!downloadLinks.value, assistantSupported()]);
 
   useEffect(() => {
     syncNativeTheme(theme);
@@ -99,7 +102,7 @@ export function App() {
 
   return (
     <div class="app" data-testid="app">
-      <header class="topbar">
+      <header class="topbar" ref={bar}>
         <div class="brand">
           <Logo size={34} variant="simple" />
           <div class="brand-text">
