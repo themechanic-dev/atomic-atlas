@@ -367,16 +367,28 @@ export function footNote(a: Anatomy, weapon: Weapon): string {
             ? 'inside.foot'
             : 'inside.foot.one';
   const bits = [t(first)];
-  if (a.unpublished?.length) bits.push(t(a.unpublished.length === 3 ? 'inside.foot.unpublished' : 'inside.foot.unpublished.some'));
+  const missing = a.unpublished ?? [];
+  if (missing.length === 3) bits.push(t('inside.foot.unpublished'));
+  else {
+    // Only the sizes at the top of the panel can show as unknown: the width is there for bombs
+    // and torpedoes alone, and a missing width elsewhere only shapes the drawing.
+    const showsWidth = a.template === 'bomb' || a.template === 'torpedo';
+    const unknownShown = missing.some((size) => size !== 'diameterM' || showsWidth);
+    bits.push(t(unknownShown ? 'inside.foot.unpublished.some' : 'inside.foot.sizes'));
+    if (missing.includes('diameterM') && !showsWidth) bits.push(t('inside.foot.width'));
+  }
   if (a.drawing === 'diagram') bits.push(t('inside.foot.diagram'));
   if (a.drawing === 'schematic') bits.push(t('inside.foot.schematic'));
   if (a.estimate) bits.push(t('inside.foot.estimate'));
   return bits.join(' ');
 }
 
-/** "Intercontinental missile · United States · since 1970". */
+/** "Intercontinental missile · United States · since 1970"; a weapon still in development has no year. */
 export function weaponLine(weapon: Weapon): string {
-  const year = t(weapon.status === 'retired' ? 'inside.year.from' : 'inside.year.since', { year: weapon.year });
+  const year =
+    weapon.status === 'development'
+      ? t('inside.year.development')
+      : t(weapon.status === 'retired' ? 'inside.year.from' : 'inside.year.since', { year: weapon.year });
   return [t(`inside.kind.${weapon.category}`), t(`country.${weapon.country}`), year].join(' · ');
 }
 

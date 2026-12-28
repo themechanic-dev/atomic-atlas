@@ -1428,6 +1428,9 @@ export function createInsideScene(canvas: HTMLCanvasElement, options: InsideScen
       controls.dispose();
       clear();
       renderer.dispose();
+      // The browser keeps only about 16 WebGL contexts and drops the oldest past that, which is the
+      // map's: give this one back now instead of waiting for the garbage collector.
+      renderer.forceContextLoss();
     },
   };
 }

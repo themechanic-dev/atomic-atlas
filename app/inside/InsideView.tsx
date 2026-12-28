@@ -2,6 +2,7 @@
 // words being said. Loaded with three.js when the view first opens.
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { Anatomy } from '../data/anatomy';
 import { t } from '../i18n';
 import { explainPart, insideAnatomy, insideCaption, insideNoPicture, insidePart, insideWeapon } from '../state/inside';
 import { prefersReducedMotion, settings } from '../state/settings';
@@ -48,6 +49,9 @@ export default function InsideView() {
   const line = useRef<SVGLineElement>(null);
   const dot = useRef<SVGCircleElement>(null);
   const scene = useRef<InsideSceneHandle | null>(null);
+  // The drawing the scene holds now: a new scene draws it at once, and the weapon effect below
+  // does not build it a second time.
+  const drawn = useRef<Anatomy | null>(null);
   const area = useRef<FreeArea | null>(null);
   const sample = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
@@ -134,18 +138,23 @@ export default function InsideView() {
     measure();
     const current = insideAnatomy.value;
     const shown = insideWeapon.value;
+    drawn.current = null;
     if (made && current && shown) {
       made.setAnatomy(current, shown.warheadsMax);
       made.setHighlight(insidePart.value);
+      drawn.current = current;
     }
     return () => {
       made?.dispose();
       scene.current = null;
+      drawn.current = null;
     };
   }, [theme, gentle]);
 
   useEffect(() => {
-    if (anatomy && weapon) scene.current?.setAnatomy(anatomy, weapon.warheadsMax);
+    if (!anatomy || !weapon || !scene.current || drawn.current === anatomy) return;
+    scene.current.setAnatomy(anatomy, weapon.warheadsMax);
+    drawn.current = anatomy;
   }, [anatomy, weapon]);
 
   useEffect(() => {
@@ -177,7 +186,9 @@ export default function InsideView() {
   const part = anatomy?.parts.find((p) => p.id === lit);
   return (
     <div class="inside-view" ref={root} data-testid="inside-view">
-      <canvas ref={canvas} class="inside-canvas" data-testid="inside-canvas" aria-label={weapon ? t(weapon.category === 'bomb' ? 'inside.picture.bomb' : 'inside.picture', { name: weapon.name }) : undefined} role="img" />
+      {/* A new canvas for each new scene: the old scene gives its WebGL context back when it goes,
+          and a lost context cannot be drawn on again. */}
+      <canvas key={`${theme}:${gentle ? 1 : 0}`} ref={canvas} class="inside-canvas" data-testid="inside-canvas" aria-label={weapon ? t(weapon.category === 'bomb' ? 'inside.picture.bomb' : 'inside.picture', { name: weapon.name }) : undefined} role="img" />
       <svg class="inside-lead" aria-hidden="true">
         <line ref={line} />
         <circle ref={dot} r="4" />

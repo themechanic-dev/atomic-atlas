@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import raw from '../../data/anatomy.json';
 import { ANATOMIES, PART_KINDS, STORED_ANATOMIES, insideWeapons, normalizeAnatomy, templateOf, validateAnatomy, validateStored, type Anatomy } from './anatomy';
 import { WEAPONS } from './catalog';
+import en from '../i18n/en.json';
+import el from '../i18n/el.json';
 
 const copy = (a: Anatomy): Anatomy => JSON.parse(JSON.stringify(a)) as Anatomy;
 const minuteman = (): Anatomy => copy(ANATOMIES.find((a) => a.id === 'lgm-30g-minuteman-iii')!);
@@ -199,6 +201,22 @@ describe('anatomy data', () => {
     const text = JSON.stringify(raw).toLowerCase();
     for (const word of ['plutonium', 'uranium', 'tritium', 'deuterium', 'lithium', 'beryllium', 'pit', 'tamper', 'lens', 'primary', 'secondary', 'fuze', 'fusing', 'arming', 'detonator', 'high explosive', 'cep', 'circular error', 'accuracy']) {
       expect(text.includes(`"${word}`) || new RegExp(`\\b${word}\\b`).test(text), word).toBe(false);
+    }
+  });
+
+  it('the words written and spoken in the view name nothing of it either, in English and Greek', () => {
+    const words = (all: Record<string, string>): string =>
+      Object.entries(all)
+        .filter(([key]) => key.startsWith('inside.'))
+        .map(([, value]) => value.toLowerCase())
+        .join('\n');
+    const english = words(en as Record<string, string>);
+    for (const word of ['plutonium', 'uranium', 'tritium', 'deuterium', 'lithium', 'beryllium', 'pit', 'tamper', 'lens', 'primary', 'secondary', 'fuze', 'fusing', 'arming', 'detonator', 'high explosive', 'cep', 'circular error', 'accuracy', 'target']) {
+      expect(new RegExp(`\\b${word}\\b`).test(english), word).toBe(false);
+    }
+    const greek = words(el as Record<string, string>);
+    for (const stem of ['πλουτών', 'ουράνι', 'τρίτι', 'δευτέρι', 'λίθι', 'βηρύλλι', 'πρωτεύ', 'δευτερεύ', 'πυροκροτ', 'πυρασφάλ', 'όπλιση', 'οπλίζ', 'ακρίβει', 'στόχ', 'εκρηκτικ']) {
+      expect(greek.includes(stem), stem).toBe(false);
     }
   });
 

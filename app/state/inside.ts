@@ -5,6 +5,7 @@ import { anatomyById, insideWeapons } from '../data/anatomy';
 import { weaponById } from '../data/catalog';
 import { partLine, readingMs, tourLines, type Line } from '../inside/narration';
 import { settings } from './settings';
+import { missileId } from './missiles';
 import { form } from './simulation';
 import { mode } from './ui';
 import { speak, speaking, stopVoice, voiceStatus } from './voice';
@@ -131,18 +132,33 @@ export function initInside(): void {
       stopInside();
     }
   });
-  // Coming in with a weapon picked in the other views shows that weapon, once: a weapon picked
+  // The weapon picked last in Detonation or in Missiles is shown when the user comes in, and at
+  // once when it is picked while this view is open (the catalog opens over it). A weapon picked
   // here is kept until another is picked there.
-  let picked = form.peek().weaponId;
+  const picked = signal<string | null>(null);
+  let fromDetonation = form.peek().weaponId;
+  let fromMissiles = missileId.peek();
+  effect(() => {
+    const id = form.value.weaponId;
+    if (id === fromDetonation) return;
+    fromDetonation = id;
+    if (id) picked.value = id;
+  });
+  effect(() => {
+    const id = missileId.value;
+    if (id === fromMissiles) return;
+    fromMissiles = id;
+    if (id) picked.value = id;
+  });
   effect(() => {
     if (mode.value !== 'inside') {
       stopInside();
       return;
     }
-    const id = form.peek().weaponId;
-    if (id !== picked) {
-      picked = id;
-      if (id && anatomyById(id)) openInsideWeapon(id);
-    }
+    const id = picked.value;
+    if (id === null) return;
+    picked.value = null;
+    // A weapon with no drawing (a test device) leaves the view as it is.
+    if (anatomyById(id)) openInsideWeapon(id);
   });
 }

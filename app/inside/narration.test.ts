@@ -131,12 +131,33 @@ describe('inside narration', () => {
     expect(partNote(r7, r, r7.parts.find((p) => p.id === 'boosters')!)).toBe('Liquid fuel · four boosters around the core');
     const oreshnik = anatomyById('oreshnik')!;
     const o = weaponById(oreshnik.id)!;
-    expect(tourLines(oreshnik, o)[0]!.text).toContain('Its size has not been published.');
+    expect(tourLines(oreshnik, o)[0]!.text).toContain('Its size is not in our sources.');
     expect(headlineFacts(oreshnik, o).map((f) => f.value).slice(0, 2)).toEqual(['Unknown', 'Unknown']);
+    // No size published: the note does not say the drawing is from published figures.
+    expect(footNote(oreshnik, o)).not.toContain('published figures');
+    expect(footNote(oreshnik, o)).toContain('Its size is missing from our sources');
+    // Only the width missing, and the width is not shown for a missile: nothing reads "unknown".
+    const agni = anatomyById('agni-iv')!;
+    const ag = weaponById(agni.id)!;
+    expect(headlineFacts(agni, ag).map((f) => f.value)).not.toContain('Unknown');
+    expect(footNote(agni, ag)).toContain('Its sizes are from published figures. Its width is missing from our sources: it is drawn in typical proportions.');
+    expect(footNote(agni, ag)).not.toContain('show as unknown');
+    // A bomb shows its width: one missing there reads "unknown", as the note says.
+    const danube = anatomyById('blue-danube')!;
+    const bd = weaponById(danube.id)!;
+    expect(headlineFacts(danube, bd).filter((f) => f.value === 'Unknown').map((f) => f.id)).toEqual(['mass', 'width']);
+    expect(footNote(danube, bd)).toContain('any missing from our sources show as unknown');
+    expect(footNote(danube, bd)).not.toContain('Its width is missing');
+    // A weapon still in development has no year "since": K-4 and Agni-P are expected in 2027.
+    expect(weaponLine(weaponById('k-4')!)).toBe('Submarine-launched missile · India · in development');
+    expect(weaponLine(po)).toContain('in development');
     inLanguage('el');
     expect(tourLines(poseidon, po)[0]!.text).toBe('Αυτή είναι η πυρηνική τορπίλη Poseidon, από τη Ρωσία. Εκτοξεύεται από υποβρύχιο. Έχει μήκος 20 μέτρα και ζυγίζει 100 τόνους. Ας δούμε τι έχει μέσα.');
     expect(partNote(poseidon, po, poseidon.parts[0]!)).toBe('Την οδηγεί κάτω από το νερό');
     expect(partNote(r7, r, r7.parts.find((p) => p.id === 'boosters')!)).toBe('Υγρό καύσιμο · τέσσερις ενισχυτές γύρω από τον πυρήνα');
+    expect(tourLines(avangard, av)[0]!.text).toContain('Αυτός είναι ο Avangard, ένας υπερηχητικός ολισθητήρας από τη Ρωσία.');
+    expect(footNote(avangard, av)).toContain('Ο ολισθητήρας και η κεφαλή του φαίνονται κλειστοί.');
+    expect(weaponLine(av)).toMatch(/^Υπερηχητικός ολισθητήρας · /);
   });
 
   it('says there is no turbine only where every stage burns solid fuel', () => {

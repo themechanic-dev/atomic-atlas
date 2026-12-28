@@ -734,6 +734,9 @@ export function createScene(canvas: HTMLCanvasElement, theme: 'dark' | 'light'):
       environment.dispose();
       sky.dispose();
       renderer.dispose();
+      // The browser keeps only about 16 WebGL contexts and drops the oldest past that, which is the
+      // map's: give this one back now instead of waiting for the garbage collector.
+      renderer.forceContextLoss();
     },
   };
 }
