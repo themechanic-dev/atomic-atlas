@@ -73,7 +73,7 @@ function spokenYield(kts: number[]): string {
   const high = Math.max(...kts);
   const mt = (kt: number): boolean => kt >= 1000;
   const n = (kt: number): string => formatNumber(mt(kt) ? kt / 1000 : kt);
-  if (low === high) return t(mt(low) ? 'inside.yield.mt' : 'inside.yield.kt', { n: n(low) });
+  if (low === high) return t(`inside.yield.${mt(low) ? 'mt' : 'kt'}${n(low) === '1' ? '.one' : ''}`, { n: n(low) });
   if (mt(low) === mt(high)) return t(mt(low) ? 'inside.yield.mt.range' : 'inside.yield.kt.range', { a: n(low), b: n(high) });
   return t('inside.yield.mixed', { a: n(low), b: n(high) });
 }
@@ -84,16 +84,31 @@ function spokenLength(metres: number): string {
 }
 
 function spokenMass(kg: number): string {
+  if (kg < 1000) return t('inside.unit.kg', { n: formatNumber(kg, 2) });
   return t('inside.unit.tonnes', { n: formatNumber(kg / 1000, 2) });
 }
 
+/** A weight written on screen: kilograms below a tonne. */
+function writtenMass(kg: number): string {
+  return kg < 1000 ? `${formatNumber(kg, 3)} kg` : `${formatNumber(kg / 1000, 3)} t`;
+}
+
 /** Where the weapon waits, from the first of its platforms that has a sentence. */
-const WHERE = ['silo', 'road-mobile', 'rail-mobile', 'submarine'];
+const WHERE = ['silo', 'road-mobile', 'rail-mobile', 'submarine', 'ship', 'aircraft', 'surface'];
+
+/** True when every stage burns solid fuel: such a missile has no pumps or turbines at all. */
+function allSolid(a: Anatomy): boolean {
+  const stages = stagesFromTail(a);
+  return stages.length > 0 && stages.every((s) => s.propellant === 'solid') && !a.parts.some((p) => p.kind === 'bus' && p.propellant === 'liquid');
+}
+
+const has = (a: Anatomy, kind: AnatomyPart['kind']): boolean => a.parts.some((p) => p.kind === kind);
 
 /** The part's name, as the list and the label on the picture show it. */
 export function partTitle(a: Anatomy, weapon: Weapon, part: AnatomyPart): string {
   switch (part.kind) {
     case 'warhead':
+      if (a.template === 'bomb') return t('inside.part.charge');
       return t(warheadCount(a, weapon).max > 1 ? 'inside.part.warheads' : 'inside.part.warhead');
     case 'stage':
       return t('inside.part.stage', { ordinal: capital(ordinal(stageNumber(a, part))) });
@@ -107,6 +122,7 @@ export function partTitle(a: Anatomy, weapon: Weapon, part: AnatomyPart): string
 /** The one line under the part's name in the list. */
 export function partNote(a: Anatomy, weapon: Weapon, part: AnatomyPart): string {
   const { max, today } = warheadCount(a, weapon);
+  const joined = (...bits: Array<string | null | undefined>): string => bits.filter(Boolean).join(' · ');
   switch (part.kind) {
     case 'nose':
       return t(max > 1 ? 'inside.note.nose' : 'inside.note.nose.one');
@@ -135,6 +151,24 @@ export function partNote(a: Anatomy, weapon: Weapon, part: AnatomyPart): string 
     }
     case 'nozzle':
       return (part.count ?? 1) > 1 ? t('inside.note.nozzles', { n: capital(count(part.count!, 'n')) }) : t('inside.note.nozzle');
+    case 'fuel':
+      return t(has(a, 'engine') ? 'inside.note.fuel.rocket' : 'inside.note.fuel');
+    case 'wing':
+      return t('inside.note.wing');
+    case 'turbine':
+      return joined(part.cycle ? t(`inside.engine.${part.cycle}`) : null, part.name, t('inside.note.turbine'));
+    case 'ramjet':
+      return t('inside.note.ramjet');
+    case 'engine':
+      return joined(part.propellant ? t(`inside.fuel.${part.propellant}`) : null, part.name, t('inside.note.engine'));
+    case 'fin':
+      return t(a.template === 'bomb' ? 'inside.note.fin.bomb' : 'inside.note.fin');
+    case 'booster':
+      return joined(t('inside.fuel.solid'), t('inside.note.booster'));
+    case 'casing':
+      return t('inside.note.casing');
+    case 'parachute':
+      return t('inside.note.parachute');
   }
 }
 
@@ -147,14 +181,17 @@ function partSentences(a: Anatomy, weapon: Weapon, part: AnatomyPart): string {
       return t(one ? 'inside.say.nose.one' : 'inside.say.nose');
     case 'warhead': {
       const power = spokenYield(weapon.yieldsKt);
+      if (a.template === 'bomb') return t('inside.say.charge', { yield: power });
+      if (a.template === 'cruise') return t('inside.say.warhead.cruise', { yield: power });
+      if (part.inside === undefined) return t('inside.say.warhead.front', { yield: power });
       if (one) return t('inside.say.warhead.one', { yield: power });
       if (today !== null) return t('inside.say.warheads.today', { max: count(max, 'f'), today: count(today, 'f'), yield: power });
       return t('inside.say.warheads', { max: count(max, 'f'), yield: power });
     }
     case 'guidance':
-      return t('inside.say.guidance');
+      return t(a.template === 'cruise' ? 'inside.say.guidance.cruise' : 'inside.say.guidance');
     case 'bus':
-      return t(`inside.say.bus.${part.propellant ?? 'liquid'}${one ? '.one' : ''}`);
+      return t(`inside.say.bus.${part.propellant ?? 'any'}${one ? '.one' : ''}`);
     case 'stage': {
       const stages = stagesFromTail(a);
       const n = stageNumber(a, part);
@@ -172,7 +209,7 @@ function partSentences(a: Anatomy, weapon: Weapon, part: AnatomyPart): string {
       else out.push(t('inside.say.stage.next', { ordinal: ordinal(n), prev: ordinal(n - 1) }));
       // One kind of fuel for all: said once, with the first stage. Otherwise each says its own.
       if (fuels.size === 1 && part.propellant) {
-        if (n === 1) out.push(t(`inside.say.fuel.all.${part.propellant}`, { n: count(total, 'f') }));
+        if (n === 1) out.push(t(`inside.say.fuel.${total === 2 ? 'both' : 'all'}.${part.propellant}`, { n: count(total, 'f') }));
       } else if (part.propellant) {
         out.push(t(`inside.say.fuel.its.${part.propellant}`));
       }
@@ -181,8 +218,27 @@ function partSentences(a: Anatomy, weapon: Weapon, part: AnatomyPart): string {
     case 'nozzle': {
       const many = (part.count ?? 1) > 1;
       const said = many ? t('inside.say.nozzles', { n: count(part.count!, 'n') }) : t('inside.say.nozzle');
-      return `${said} ${t('inside.say.noturbine')}`;
+      // A missile with liquid fuel has pumps, and their turbines; only an all-solid one has none.
+      return allSolid(a) ? `${said} ${t('inside.say.noturbine')}` : said;
     }
+    case 'fuel':
+      return t(has(a, 'engine') ? 'inside.say.fuel.tank.rocket' : 'inside.say.fuel.tank');
+    case 'wing':
+      return t('inside.say.wing');
+    case 'turbine':
+      return t('inside.say.turbine');
+    case 'ramjet':
+      return t('inside.say.ramjet');
+    case 'engine':
+      return t('inside.say.engine');
+    case 'fin':
+      return t(a.template === 'bomb' ? (part.style === 'box' ? 'inside.say.fin.box' : 'inside.say.fin.bomb') : 'inside.say.fin');
+    case 'booster':
+      return t('inside.say.booster');
+    case 'casing':
+      return t('inside.say.casing');
+    case 'parachute':
+      return t('inside.say.parachute');
   }
 }
 
@@ -193,7 +249,7 @@ function spokenName(a: Anatomy, weapon: Weapon): string {
 function intro(a: Anatomy, weapon: Weapon, name: string): string {
   const out = [t(`inside.say.intro.${weapon.category}`, { name, from: t(`inside.from.${weapon.country}`) })];
   const where = WHERE.find((p) => weapon.platform.includes(p));
-  if (where) out.push(t(`inside.where.${where}`));
+  if (where) out.push(t(`inside.where.${where}${where === 'aircraft' && a.template === 'bomb' ? '.bomb' : ''}`));
   out.push(t('inside.say.size', { length: spokenLength(a.lengthM), mass: spokenMass(a.massKg) }));
   out.push(t('inside.say.look'));
   return out.join(' ');
@@ -201,6 +257,18 @@ function intro(a: Anatomy, weapon: Weapon, name: string): string {
 
 function outro(a: Anatomy, weapon: Weapon): string {
   const { max } = warheadCount(a, weapon);
+  if (a.template === 'bomb') {
+    const items = [t('inside.say.list.casing'), t('inside.say.list.charge')];
+    if (has(a, 'parachute')) items.push(t('inside.say.list.parachute'));
+    items.push(t('inside.say.list.fins'));
+    return t('inside.say.outro.bomb', { list: list(items) });
+  }
+  if (a.template === 'cruise') {
+    const items = [t('inside.say.list.guidance'), t('inside.say.list.warhead'), t(has(a, 'engine') ? 'inside.say.list.fuel.rocket' : 'inside.say.list.fuel')];
+    if (has(a, 'wing')) items.push(t('inside.say.list.wings'));
+    for (const kind of ['turbine', 'ramjet', 'engine', 'booster'] as const) if (has(a, kind)) items.push(t(`inside.say.list.${kind}`));
+    return t('inside.say.outro', { list: list(items) });
+  }
   const stages = stagesFromTail(a).length;
   const items = [stages === 1 ? t('inside.say.list.stage') : t('inside.say.list.stages', { n: count(stages, 'f') })];
   if (a.parts.some((p) => p.kind === 'bus')) items.push(t('inside.say.list.bus'));
@@ -228,12 +296,22 @@ export function tourLines(a: Anatomy, weapon: Weapon): Line[] {
 
 /** The four numbers at the top of the panel. */
 export function headlineFacts(a: Anatomy, weapon: Weapon): Array<{ id: string; value: string; label: string }> {
-  return [
-    { id: 'length', value: formatDistance(a.lengthM), label: t('inside.fact.length') },
-    { id: 'mass', value: `${formatNumber(a.massKg / 1000, 3)} t`, label: t('inside.fact.mass') },
-    { id: 'range', value: weapon.rangeKm ? formatDistance(weapon.rangeKm * 1000, 2) : '–', label: t('inside.fact.range') },
-    { id: 'warheads', value: String(Math.max(1, weapon.warheadsMax)), label: t('inside.fact.warheads') },
-  ];
+  const length = { id: 'length', value: formatDistance(a.lengthM), label: t('inside.fact.length') };
+  const mass = { id: 'mass', value: writtenMass(a.massKg), label: t('inside.fact.mass') };
+  const range = { id: 'range', value: weapon.rangeKm ? formatDistance(weapon.rangeKm * 1000, 2) : '–', label: t('inside.fact.range') };
+  const power = { id: 'power', value: yieldRange(weapon.yieldsKt), label: t('inside.fact.power') };
+  if (a.template === 'bomb') return [length, mass, { id: 'width', value: formatDistance(a.diameterM, 2), label: t('inside.fact.width') }, power];
+  if (a.template === 'cruise') return [length, mass, range, power];
+  return [length, mass, range, { id: 'warheads', value: String(Math.max(1, weapon.warheadsMax)), label: t('inside.fact.warheads') }];
+}
+
+/** The note under the drawing: what is simplified, and how. */
+export function footNote(a: Anatomy, weapon: Weapon): string {
+  const bits = [t(a.template === 'bomb' ? 'inside.foot.bomb' : warheadCount(a, weapon).max > 1 ? 'inside.foot' : 'inside.foot.one')];
+  if (a.drawing === 'diagram') bits.push(t('inside.foot.diagram'));
+  if (a.drawing === 'schematic') bits.push(t('inside.foot.schematic'));
+  if (a.estimate) bits.push(t('inside.foot.estimate'));
+  return bits.join(' ');
 }
 
 /** "Intercontinental missile · United States · since 1970". */

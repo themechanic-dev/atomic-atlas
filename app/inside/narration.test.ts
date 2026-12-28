@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ANATOMIES, anatomyById } from '../data/anatomy';
 import { weaponById } from '../data/catalog';
 import { DEFAULT_SETTINGS, settings, type Language } from '../state/settings';
-import { headlineFacts, partNote, partTitle, tourLines, weaponLine, yieldRange } from './narration';
+import { footNote, headlineFacts, partNote, partTitle, tourLines, weaponLine, yieldRange } from './narration';
 
 function inLanguage(language: Language): void {
   settings.value = { ...DEFAULT_SETTINGS, language };
@@ -77,6 +77,53 @@ describe('inside narration', () => {
     expect(a.parts.map((p) => partTitle(a, w, p))).toContain('Πρώτη βαθμίδα');
     expect(partNote(a, w, a.parts[7]!)).toBe('Τέσσερα · το καυτό αέριο σπρώχνει τον πύραυλο');
     expect(headlineFacts(a, w).map((f) => f.value)).toEqual(['18,2 m', '34,5 t', '13.000 km', '3']);
+  });
+
+  it('a cruise missile: its jet engine and its booster, in both languages', () => {
+    const a = anatomyById('bgm-109g-gryphon')!;
+    const w = weaponById(a.id)!;
+    const lines = tourLines(a, w);
+    expect(lines.map((l) => l.part)).toEqual([null, 'guidance', 'warhead', 'fuel', 'wings', 'turbine', 'fins', 'booster', null]);
+    expect(lines[0]!.text).toBe('This is the BGM-109G Gryphon, a cruise missile from the United States. It travels on a large truck. It is 6.3 metres long and weighs 1.5 tonnes. Let\'s look inside.');
+    expect(lines[0]!.speech).toContain('This is the Gryphon,');
+    expect(lines[5]!.text).toContain('a small jet engine, with a turbine');
+    expect(lines[8]!.text).toBe('So, that is the whole missile: the guidance, one warhead, a fuel tank, the wings, a small jet engine, and a booster for the start.');
+    expect(partNote(a, w, a.parts[4]!)).toBe('Turbofan · Williams F107-WR-400 · pushes the missile forward');
+    expect(headlineFacts(a, w).map((f) => f.id)).toEqual(['length', 'mass', 'range', 'power']);
+    expect(footNote(a, w)).toContain('typical proportions');
+    inLanguage('el');
+    const el = tourLines(a, w);
+    expect(el[0]!.speech).toContain('Αυτός είναι ο Γκρίφον, ένας πύραυλος κρουζ από τις Ηνωμένες Πολιτείες.');
+    expect(el[5]!.text).toContain('μια μικρή μηχανή τζετ, με τουρμπίνα');
+    expect(partTitle(a, w, a.parts[6]!)).toBe('Ενισχυτής εκτόξευσης');
+  });
+
+  it('a bomb: its case, its closed charge, its tail; kilograms below a tonne', () => {
+    const a = anatomyById('b61-12')!;
+    const w = weaponById(a.id)!;
+    const lines = tourLines(a, w);
+    expect(lines[0]!.text).toBe('This is the B61-12 bomb, from the United States. It is dropped from an aircraft. It is 3.7 metres long and weighs 370 kilograms. Let\'s look inside.');
+    expect(lines[2]!.text).toBe('Inside the case is the nuclear charge, with a power of 0.3 to 50 kilotons. It is shown as one closed piece.');
+    expect(partTitle(a, w, a.parts[1]!)).toBe('Nuclear charge');
+    expect(headlineFacts(a, w).map((f) => f.value)).toEqual(['3.66 m', '374 kg', '0.34 m', '300 t – 50 kt']);
+    expect(footNote(a, w)).toContain('The charge is shown closed.');
+    const b83 = anatomyById('b83-1')!;
+    expect(tourLines(b83, weaponById(b83.id)!).map((l) => l.part)).toEqual([null, 'case', 'charge', 'parachute', 'tail', null]);
+    inLanguage('el');
+    expect(tourLines(a, w)[0]!.text).toBe('Αυτή είναι η βόμβα B61-12, από τις Ηνωμένες Πολιτείες. Ρίχνεται από αεροσκάφος. Έχει μήκος 3,7 μέτρα και ζυγίζει 370 κιλά. Ας δούμε τι έχει μέσα.');
+    expect(tourLines(a, w)[4]!.text).toBe('Αυτή είναι λοιπόν ολόκληρη η βόμβα: το περίβλημα, η πυρηνική γόμωση μέσα του και τα πτερύγια της ουράς.');
+  });
+
+  it('says there is no turbine only where every stage burns solid fuel', () => {
+    const solid = anatomyById('rt-2pm2-topol-m')!;
+    const liquid = anatomyById('rs-28-sarmat')!;
+    const last = (a: typeof solid): string => tourLines(a, weaponById(a.id)!).at(-2)!.text;
+    expect(last(solid)).toContain('There is no turbine here');
+    expect(last(liquid)).not.toContain('turbine');
+    expect(tourLines(liquid, weaponById(liquid.id)!).find((l) => l.part === 'stage1')!.text).toContain('All three stages burn liquid fuel');
+    const titan = anatomyById('lgm-25c-titan-ii')!;
+    expect(tourLines(titan, weaponById(titan.id)!).find((l) => l.part === 'stage1')!.text).toContain('Both stages burn liquid fuel');
+    expect(tourLines(titan, weaponById(titan.id)!)[1]!.text).toBe('At the top is the warhead, with a power of 9 megatons.');
   });
 
   it('feet and miles when the user picks them', () => {

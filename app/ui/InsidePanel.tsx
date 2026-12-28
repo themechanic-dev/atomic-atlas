@@ -3,7 +3,7 @@
 
 import { insideWeapons } from '../data/anatomy';
 import { COUNTRIES } from '../data/catalog';
-import { headlineFacts, partNote, partTitle, weaponLine } from '../inside/narration';
+import { footNote, headlineFacts, partNote, partTitle, weaponLine } from '../inside/narration';
 import { t } from '../i18n';
 import { openExternal } from '../lib/platform';
 import { explainPart, insideAnatomy, insidePart, insideTouring, insideWeapon, openInsideWeapon, startTour, stopInside } from '../state/inside';
@@ -92,9 +92,7 @@ export function InsidePanel() {
       </ol>
 
       <p class="inside-foot" data-testid="inside-foot">
-        {t('inside.foot')}
-        {anatomy.drawing === 'diagram' ? ` ${t('inside.foot.diagram')}` : ''}
-        {anatomy.estimate ? ` ${t('inside.foot.estimate')}` : ''}
+        {footNote(anatomy, weapon)}
       </p>
       <details class="inside-sources">
         <summary>{t('inside.sources')}</summary>

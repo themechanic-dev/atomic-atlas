@@ -177,7 +177,7 @@ export default function InsideView() {
   const part = anatomy?.parts.find((p) => p.id === lit);
   return (
     <div class="inside-view" ref={root} data-testid="inside-view">
-      <canvas ref={canvas} class="inside-canvas" data-testid="inside-canvas" aria-label={weapon ? t('inside.picture', { name: weapon.name }) : undefined} role="img" />
+      <canvas ref={canvas} class="inside-canvas" data-testid="inside-canvas" aria-label={weapon ? t(weapon.category === 'bomb' ? 'inside.picture.bomb' : 'inside.picture', { name: weapon.name }) : undefined} role="img" />
       <svg class="inside-lead" aria-hidden="true">
         <line ref={line} />
         <circle ref={dot} r="4" />
