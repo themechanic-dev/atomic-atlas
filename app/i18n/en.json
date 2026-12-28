@@ -757,6 +757,7 @@
   "app.new": "New",
   "inside.title.missile": "Inside the missile",
   "inside.title.bomb": "Inside the bomb",
+  "inside.title.torpedo": "Inside the torpedo",
   "inside.weapon": "Weapon",
   "inside.picture": "{name}, cut open",
   "inside.failed": "The 3D picture cannot be shown on this device. The parts and what they do are in the panel.",

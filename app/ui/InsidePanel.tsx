@@ -24,7 +24,12 @@ export function InsidePanel() {
   const touring = insideTouring.value;
   const weapons = insideWeapons();
   if (!weapon || !anatomy) return null;
-  const kicker = weapon.category === 'bomb' ? 'inside.title.bomb' : 'inside.title.missile';
+  const kicker =
+    weapon.category === 'bomb'
+      ? 'inside.title.bomb'
+      : weapon.category === 'torpedo'
+        ? 'inside.title.torpedo'
+        : 'inside.title.missile';
   return (
     <section class="panel-section inside-panel" data-testid="inside-panel">
       <h2 class="panel-title">{t(kicker)}</h2>

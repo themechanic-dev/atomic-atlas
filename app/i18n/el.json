@@ -757,6 +757,7 @@
   "app.new": "Νέο",
   "inside.title.missile": "Μέσα στον πύραυλο",
   "inside.title.bomb": "Μέσα στη βόμβα",
+  "inside.title.torpedo": "Μέσα στην τορπίλη",
   "inside.weapon": "Όπλο",
   "inside.picture": "Ο {name} σε τομή",
   "inside.failed": "Η τρισδιάστατη εικόνα δεν μπορεί να εμφανιστεί σε αυτή τη συσκευή. Τα κομμάτια και τι κάνουν είναι στο πάνελ.",
