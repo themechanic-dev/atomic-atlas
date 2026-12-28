@@ -59,8 +59,8 @@ Free and open source (MIT).
   cruise missile, a bomb's case and parachute. A voice explains each part in
   English or Greek, with subtitles; tap a part to hear about it alone. The
   warhead, the glider and a nuclear power unit are each drawn as one closed
-  piece. Sizes come from published figures, and a size that has not been
-  published is shown as unknown; the drawing is simplified, in typical
+  piece. Sizes come from published figures, and a size our sources do not
+  give is shown as unknown; the drawing is simplified, in typical
   proportions, and says so on screen.
 - **Infrastructure.** Airports and power stations on the map; for those inside
   the blast rings, what the source reports for that kind of installation.

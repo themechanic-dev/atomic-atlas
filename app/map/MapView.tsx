@@ -997,14 +997,26 @@ export function MapView() {
     /**
      * Moves the map, when needed, so the whole read-out shows clear of the panel (readOut.ts).
      * MapLibre may set the card on another side of its point once the map has moved, so it is
-     * looked at again when the move ends.
+     * looked at again when the move ends. A move already under way (a framing, the panel
+     * sliding, a drag) is not cut short: the card waits for it to end.
      */
     const showReadOut = (card: Popup, tries: number): void => {
       requestAnimationFrame(() => {
         const cardElement = card.getElement();
         if (!card.isOpen() || !cardElement) return;
-        const panel = panelOpen.value ? document.querySelector<HTMLElement>('[data-testid="panel"]')?.getBoundingClientRect() ?? null : null;
-        const area = freeMapArea(element.getBoundingClientRect(), panel, window.innerWidth >= WIDE_LAYOUT);
+        if (map.isMoving()) {
+          map.once('moveend', () => showReadOut(card, tries));
+          return;
+        }
+        const cover = document.querySelector<HTMLElement>(panelOpen.value ? '[data-testid="panel"]' : '[data-testid="panel-peek"]');
+        const area = freeMapArea(element.getBoundingClientRect(), cover?.getBoundingClientRect() ?? null);
+        // Taller than the free part (a phone held sideways): the card scrolls inside itself.
+        const content = cardElement.querySelector<HTMLElement>('.maplibregl-popup-content');
+        const height = cardElement.getBoundingClientRect().height;
+        if (content && height > area.bottom - area.top) {
+          content.style.maxHeight = `${Math.max(120, area.bottom - area.top - (height - content.getBoundingClientRect().height))}px`;
+          content.style.overflowY = 'auto';
+        }
         const [dx, dy] = keepInView(cardElement.getBoundingClientRect(), area);
         if (dx === 0 && dy === 0) return;
         if (tries > 1) map.once('moveend', () => showReadOut(card, tries - 1));
@@ -1015,7 +1027,8 @@ export function MapView() {
     map.on('contextmenu', (event) => {
       const point = normalise(event.lngLat);
       popup?.remove();
-      popup = new maplibregl.Popup({ closeButton: true, maxWidth: '320px', className: 'probe-popup' })
+      // The map's padding is where the panel is: MapLibre then opens the card on the side away from it.
+      popup = new maplibregl.Popup({ closeButton: true, maxWidth: '320px', className: 'probe-popup', padding: map.getPadding() })
         .setLngLat(event.lngLat)
         .setHTML(probeHtml(point))
         .addTo(map);

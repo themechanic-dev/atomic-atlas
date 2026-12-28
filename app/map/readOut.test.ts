@@ -1,7 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { freeMapArea, keepInView, READ_OUT_MARGIN } from './readOut';
+import { freeMapArea, keepInView, READ_OUT_MARGIN, type Box } from './readOut';
 
-const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
+const box = (left: number, top: number, right: number, bottom: number): Box => ({ left, top, right, bottom });
+
+/** Like a DOMRect: the edges are getters on the prototype, not own fields. */
+const rect = (l: number, t: number, r: number, b: number): Box =>
+  Object.create({
+    get left() {
+      return l;
+    },
+    get top() {
+      return t;
+    },
+    get right() {
+      return r;
+    },
+    get bottom() {
+      return b;
+    },
+  }) as Box;
 
 describe('keepInView', () => {
   const area = box(8, 100, 403, 500);
@@ -29,21 +46,38 @@ describe('keepInView', () => {
   it('keeps the top and left in view when the card is larger than the area', () => {
     expect(keepInView(box(-20, 50, 600, 700), area)).toEqual([28, 50]);
   });
+
+  it('reads a DOMRect, whose edges are getters', () => {
+    expect(keepInView(rect(-35, 150, 285, 450), rect(8, 100, 403, 500))).toEqual([43, 0]);
+  });
 });
 
 describe('freeMapArea', () => {
   const map = box(0, 60, 411, 880);
+  const m = READ_OUT_MARGIN;
 
   it('on a phone stops above the sheet', () => {
-    expect(freeMapArea(map, box(0, 520, 411, 880), false)).toEqual(box(READ_OUT_MARGIN, 60 + READ_OUT_MARGIN, 411 - READ_OUT_MARGIN, 520 - READ_OUT_MARGIN));
+    expect(freeMapArea(map, box(0, 520, 411, 880))).toEqual(box(m, 60 + m, 411 - m, 520 - m));
   });
 
   it('on a wide window starts right of the panel', () => {
-    expect(freeMapArea(box(0, 56, 1600, 900), box(12, 68, 412, 888), true).left).toBe(412 + READ_OUT_MARGIN);
+    expect(freeMapArea(box(0, 56, 1600, 900), box(12, 68, 412, 888))).toEqual(box(412 + m, 56 + m, 1600 - m, 900 - m));
   });
 
-  it('uses the whole map when the panel is closed or has no size', () => {
-    expect(freeMapArea(map, null, false)).toEqual(box(READ_OUT_MARGIN, 60 + READ_OUT_MARGIN, 411 - READ_OUT_MARGIN, 880 - READ_OUT_MARGIN));
-    expect(freeMapArea(map, box(0, 0, 0, 0), false).bottom).toBe(880 - READ_OUT_MARGIN);
+  it('keeps clear of the button that brings the panel back', () => {
+    expect(freeMapArea(map, box(120, 726, 290, 768)).bottom).toBe(726 - m);
+  });
+
+  it('goes by where the panel is, not by the window width (899.5 px at 150 %)', () => {
+    expect(freeMapArea(box(0, 56, 899.5, 700), box(12, 68, 412, 688)).left).toBe(412 + m);
+  });
+
+  it('uses the whole map when nothing covers it or the cover has no size', () => {
+    expect(freeMapArea(map, null)).toEqual(box(m, 60 + m, 411 - m, 880 - m));
+    expect(freeMapArea(map, box(0, 0, 0, 0)).bottom).toBe(880 - m);
+  });
+
+  it('reads DOMRects, whose edges are getters', () => {
+    expect(freeMapArea(rect(0, 60, 411, 880), rect(0, 520, 411, 880))).toEqual(box(m, 60 + m, 411 - m, 520 - m));
   });
 });
