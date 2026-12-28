@@ -189,7 +189,7 @@ export function formatEffectiveDose(sv: number): string {
   if (a >= 1) return `${formatNumber(sv, 3)} Sv`;
   if (a >= 1e-3) return `${formatNumber(sv * 1e3, 3)} mSv`;
   if (a >= 1e-7) return `${formatNumber(sv * 1e6, 2)} µSv`;
-  return `< 0.1 µSv`;
+  return `<\u00a0${formatNumber(0.1, 2)} µSv`;
 }
 
 /** A flow of water in m3/s, shown in m³/s or ft³/s. */

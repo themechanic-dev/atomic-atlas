@@ -1,10 +1,14 @@
 // Numbers as people read them: a range whose two ends round to the same text is one value,
 // and a dose too small to show reads "below the smallest dose shown", never "0".
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, settings } from '../state/settings';
-import { formatDose, formatRange } from './format';
+import { formatDose, formatEffectiveDose, formatRange } from './format';
 
+// English unless a test says otherwise, whatever the language of the machine running the tests.
+beforeEach(() => {
+  settings.value = { ...DEFAULT_SETTINGS, language: 'en' };
+});
 afterEach(() => {
   settings.value = { ...DEFAULT_SETTINGS };
 });
@@ -43,5 +47,15 @@ describe('formatRange', () => {
     settings.value = { ...DEFAULT_SETTINGS, language: 'el' };
     expect(formatRange(1.5, 2.5, formatDose)).toBe('1,5 rad (0,015 Gy) – 2,5 rad (0,025 Gy)');
     expect(formatRange(1e-10, 4e-10, formatDose)).toBe('<\u00a00,001 rad (<\u00a00,00001 Gy)');
+  });
+});
+
+describe('formatEffectiveDose', () => {
+  it('shows the smallest dose it can in the language of the app', () => {
+    expect(formatEffectiveDose(2.5e-6)).toBe('2.5 µSv');
+    expect(formatEffectiveDose(1e-9)).toBe('<\u00a00.1 µSv');
+    settings.value = { ...DEFAULT_SETTINGS, language: 'el' };
+    // Before: "< 0.1 µSv" with a point in Greek, where every other number has a comma.
+    expect(formatEffectiveDose(1e-9)).toBe('<\u00a00,1 µSv');
   });
 });
